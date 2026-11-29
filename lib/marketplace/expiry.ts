@@ -11,6 +11,7 @@ import { sendWithTemplateFallback } from './templates';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REMIND_BEFORE_MS = 7 * DAY_MS;
+const DRAFT_KEPT_MS = 7 * DAY_MS;
 
 const dateOf = (date: Date) => date.toLocaleDateString('es-ES', { timeZone: 'Atlantic/Canary' });
 
@@ -37,6 +38,25 @@ export async function moveRepeatingEvents(now = new Date()) {
   }
   if (moved > 0) revalidatePath('/');
   return { moved, finished };
+}
+
+/** Daily: drafts that "Nuevo anuncio" opened and nobody filled in (no photo, no text) go after a week. Not sooner:
+    typed text only saves when sent, so a draft left open overnight may still be in use. */
+export async function deleteEmptyDrafts(now = new Date()) {
+  const { count } = await prisma.submission.deleteMany({
+    where: {
+      status: 'COLLECTING',
+      updatedAt: { lt: new Date(now.getTime() - DRAFT_KEPT_MS) },
+      mediaIds: { isEmpty: true },
+      rawImages: { isEmpty: true },
+      images: { isEmpty: true },
+      rawText: '',
+      title: null,
+      originalTitle: null,
+      description: null,
+    },
+  });
+  return count;
 }
 
 /** Daily: listings past their end leave the shop, those ending within a week get a reminder once, and listings never

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { runAsListingActor } from '@/lib/listing-log';
-import { expireListings } from '@/lib/marketplace/expiry';
+import { deleteEmptyDrafts, expireListings } from '@/lib/marketplace/expiry';
 import { findStuckSubmissions, processSubmission } from '@/lib/marketplace/processing';
 
 export const maxDuration = 300;
@@ -14,6 +14,7 @@ export async function GET(request: NextRequest) {
     const stuck = await findStuckSubmissions();
     for (const { id } of stuck) await processSubmission(id);
     const expiry = await expireListings();
-    return NextResponse.json({ retried: stuck.length, ...expiry });
+    const draftsDeleted = await deleteEmptyDrafts();
+    return NextResponse.json({ retried: stuck.length, ...expiry, draftsDeleted });
   });
 }

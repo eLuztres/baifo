@@ -1,11 +1,11 @@
 import { prisma } from '@/db/prisma';
 import { sendText } from '@/lib/whatsapp-cloud/client';
 import { enableListing, publishByAdmin, publishPaidByAdmin, publishScheduledListings, renewPaidByAdmin } from '@/lib/marketplace/publish';
-import { expireListings, moveRepeatingEvents } from '@/lib/marketplace/expiry';
+import { deleteEmptyDrafts, expireListings, moveRepeatingEvents } from '@/lib/marketplace/expiry';
 import { RELISTABLE } from '@/lib/marketplace/config';
 
 jest.mock('@/db/prisma', () => {
-  const submission = { findUnique: jest.fn(), findFirst: jest.fn(), findMany: jest.fn(), update: jest.fn(), updateMany: jest.fn(), count: jest.fn(async () => 0) };
+  const submission = { findUnique: jest.fn(), findFirst: jest.fn(), findMany: jest.fn(), update: jest.fn(), updateMany: jest.fn(), deleteMany: jest.fn(), count: jest.fn(async () => 0) };
   const product = { create: jest.fn(), delete: jest.fn(async () => ({})), deleteMany: jest.fn(async () => ({ count: 0 })), updateMany: jest.fn(async () => ({ count: 1 })) };
   const listingFee = { create: jest.fn() };
   const mercadillo = { findMany: jest.fn(async () => []) };
@@ -24,7 +24,7 @@ jest.mock('next/cache', () => ({ revalidatePath: jest.fn() }));
 jest.mock('@/lib/places', () => ({ getDefaultPlaceId: jest.fn(async () => 'place-corralejo') }));
 
 const db = prisma as unknown as {
-  submission: Record<'findUnique' | 'findFirst' | 'findMany' | 'update' | 'updateMany' | 'count', jest.Mock>;
+  submission: Record<'findUnique' | 'findFirst' | 'findMany' | 'update' | 'updateMany' | 'deleteMany' | 'count', jest.Mock>;
   product: Record<'create' | 'delete' | 'deleteMany' | 'updateMany', jest.Mock>;
   listingFee: Record<'create', jest.Mock>;
 };
@@ -224,6 +224,29 @@ describe('expireListings', () => {
     expect(await expireListings(now)).toEqual({ moved: 0, finished: 0, expired: 2, unpaid: 0, reminded: 0 });
 
     expect(db.product.deleteMany).toHaveBeenCalledWith({ where: { type: 'SERVICE', submission: null, expiresAt: { lte: now } } });
+  });
+});
+
+describe('deleteEmptyDrafts', () => {
+  it('deletes drafts left without photo or text for a week, and nothing else', async () => {
+    const now = new Date('2026-11-29T06:00:00Z');
+    db.submission.deleteMany.mockResolvedValueOnce({ count: 83 });
+
+    expect(await deleteEmptyDrafts(now)).toBe(83);
+
+    expect(db.submission.deleteMany).toHaveBeenCalledWith({
+      where: {
+        status: 'COLLECTING',
+        updatedAt: { lt: new Date('2026-11-22T06:00:00Z') },
+        mediaIds: { isEmpty: true },
+        rawImages: { isEmpty: true },
+        images: { isEmpty: true },
+        rawText: '',
+        title: null,
+        originalTitle: null,
+        description: null,
+      },
+    });
   });
 });
 

@@ -21,6 +21,7 @@ import { makeListingPictures, processSubmission, writeDraftText } from '@/lib/ma
 import { publishByAdmin, takeDown } from '@/lib/marketplace/publish';
 import { takeVideoStill } from '@/lib/marketplace/video-cleanup';
 import { listingEditor } from '@/lib/partner-access';
+import { MAX_LISTING_TAGS } from '@/lib/constants';
 
 jest.mock('@/lib/auth-guard', () => ({ isAdmin: jest.fn(async () => true) }));
 jest.mock('@/lib/partner-access', () => ({ ...jest.requireActual('@/lib/partner-access'), listingEditor: jest.fn(async () => 'admin') }));
@@ -137,8 +138,9 @@ describe('updateAdminListing', () => {
   });
 
   it('refuses more etiquetas than a listing can have, and makes none', async () => {
-    const result = await updateAdminListing(ID, { ...EDIT, tags: ['a', 'b', 'c', 'd', 'e', 'f'].map((name) => ({ names: { es: name } })) });
-    expect(result).toEqual({ success: false, message: 'Como mucho 5 etiquetas' });
+    const tags = Array.from({ length: MAX_LISTING_TAGS + 1 }, (_, index) => ({ names: { es: `etiqueta ${index}` } }));
+    const result = await updateAdminListing(ID, { ...EDIT, tags });
+    expect(result).toEqual({ success: false, message: `Como mucho ${MAX_LISTING_TAGS} etiquetas` });
     expect(db.tag.create).not.toHaveBeenCalled();
   });
 
