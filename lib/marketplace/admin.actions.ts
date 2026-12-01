@@ -3,6 +3,7 @@
 import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import type { SubmissionStatus } from '@prisma/client';
 import { prisma } from '@/db/prisma';
 import { isAdmin } from '@/lib/auth-guard';
 import { getSignedInPartner, hasPartnerRoom, isAdminOrPartner, listingEditor } from '@/lib/partner-access';
@@ -747,6 +748,9 @@ export async function publishAdminListing(id: string, plan: 'normal' | 'big') {
     : { success: false, message: 'Este anuncio ya no se puede publicar' };
 }
 
+// Caducado too: "Reenviar" in the editor opens its link for another 48 hours. Not once paid: its link stays open to renew.
+const SENDABLE: SubmissionStatus[] = ['IN_REVIEW', 'AWAITING_PAYMENT', 'EXPIRED'];
+
 /**
  * "Enviar por WhatsApp": the person gets their private link to see the listing, choose a plan and pay. Opened in the
  * admin's own WhatsApp (wa.me), not sent by the Cloud API, which refuses a message outside the 24-hour window.
@@ -754,14 +758,14 @@ export async function publishAdminListing(id: string, plan: 'normal' | 'big') {
 export async function shareAdminListing(id: string) {
   if (!(await isAdmin()) || !idSchema.safeParse(id).success) return NOT_ALLOWED;
   const listing = await prisma.submission.findFirst({
-    where: { id, status: { in: ['IN_REVIEW', 'AWAITING_PAYMENT'] } },
+    where: { id, status: { in: SENDABLE }, NOT: { status: 'EXPIRED', paidAt: { not: null } } },
     select: { payToken: true, seller: { select: { waId: true } } },
   });
   if (!listing) return { success: false, message: 'Este anuncio ya no se puede enviar' };
   const { waId } = listing.seller;
   if (waId === HOUSE_SELLER) return { success: false, message: 'Este anuncio no tiene el WhatsApp de la persona' };
   // The private page only opens for a listing waiting for payment; its 48 hours start now.
-  if (!(await markSent(id))) return { success: false, message: 'Este anuncio ya no se puede enviar' };
+  if (!(await markSent(id, SENDABLE))) return { success: false, message: 'Este anuncio ya no se puede enviar' };
   const message = botText(localeOf(waId), 'approved', { url: publishUrl(listing.payToken), hours: UNPAID_LISTING_HOURS });
   // Straight to api.whatsapp.com: the wa.me redirect turns emoji like 👋 into "�".
   return { success: true, message: '', url: `https://api.whatsapp.com/send?phone=${waId}&text=${encodeURIComponent(message)}` };

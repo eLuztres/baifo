@@ -11,6 +11,7 @@ import {
   hideAdminListing,
   restoreAdminListingText,
   saveAdminListingPictures,
+  shareAdminListing,
   updateAdminListing,
   type AdminListing,
 } from '@/lib/marketplace/admin.actions';
@@ -34,6 +35,7 @@ jest.mock('@/lib/marketplace/admin.actions', () => ({
   deleteAdminListing: jest.fn(),
   saveAdminListingPictures: jest.fn(),
   restoreAdminListingText: jest.fn(),
+  shareAdminListing: jest.fn(),
 }));
 jest.mock('@/lib/marketplace/payment.actions', () => ({ markListingPaid: jest.fn(), recordWhatsAppConsent: jest.fn() }));
 const mockPush = jest.fn();
@@ -58,6 +60,7 @@ jest.mock('@/components/shared/product/moving-pictures', () => () => null);
 const texts = new Proxy({}, { get: (_, key) => (key === 'missingToPublish' ? 'missing: {items}' : String(key)) }) as AdminTexts;
 const mockDescribe = describeAdminListing as jest.Mock;
 const mockDraft = draftAdminListingText as jest.Mock;
+const mockResent = jest.fn();
 
 const listing = {
   id: 'abc',
@@ -105,6 +108,7 @@ function Steps({ shown = listing, isAiOnPictures = false, isUploadingPictures = 
         isUploadingPictures={isUploadingPictures}
         texts={texts}
         onSent={jest.fn()}
+        onResent={mockResent}
         step={step}
         onStep={setStep}
       />
@@ -442,6 +446,67 @@ describe('DescriptionStep', () => {
       expect(screen.getByLabelText('onlineUntilLabel')).toHaveValue('2026-12-24');
       expect(screen.getByRole('button', { name: /extendMonth/ })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /deleteListing/ })).toBeInTheDocument();
+    });
+
+    describe('Reenviar', () => {
+      const sent = { ...live, status: 'AWAITING_PAYMENT' } as AdminListing;
+
+      it('sends a Caducado listing to the saved number again: its WhatsApp opens and it waits for the OK', async () => {
+        const tab = { location: { href: '' }, close: jest.fn() };
+        const open = jest.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+        (shareAdminListing as jest.Mock).mockResolvedValue({ success: true, message: '', url: 'https://api.whatsapp.com/send?phone=34612345678' });
+        renderStep({ ...live, status: 'EXPIRED' } as AdminListing);
+
+        fireEvent.click(screen.getByRole('button', { name: /stepContact/ }));
+        fireEvent.click(screen.getByRole('button', { name: /resendButton/ }));
+
+        await waitFor(() => expect(screen.getByRole('button', { name: /resentButton/ })).toBeInTheDocument());
+        expect(shareAdminListing).toHaveBeenCalledWith('abc');
+        expect(tab.location.href).toBe('https://api.whatsapp.com/send?phone=34612345678');
+        expect(screen.getByText('resendLinkHint')).toBeInTheDocument();
+        expect(mockResent).toHaveBeenCalledWith(expect.objectContaining({ status: 'AWAITING_PAYMENT' }));
+        open.mockRestore();
+      });
+
+      it('shows the error and closes the empty tab when it can\'t be sent', async () => {
+        const tab = { location: { href: '' }, close: jest.fn() };
+        const open = jest.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+        (shareAdminListing as jest.Mock).mockResolvedValue({ success: false, message: 'Este anuncio ya no se puede enviar' });
+        renderStep(sent);
+
+        fireEvent.click(screen.getByRole('button', { name: /stepContact/ }));
+        fireEvent.click(screen.getByRole('button', { name: /resendButton/ }));
+
+        expect(await screen.findByText('Este anuncio ya no se puede enviar')).toBeInTheDocument();
+        expect(tab.close).toHaveBeenCalled();
+        expect(screen.queryByRole('button', { name: /resentButton/ })).not.toBeInTheDocument();
+        open.mockRestore();
+      });
+
+      it('waits for Guardar when the number was changed', () => {
+        renderStep(sent);
+
+        fireEvent.click(screen.getByRole('button', { name: /stepContact/ }));
+        fireEvent.change(screen.getByLabelText('servicePhoneLabel'), { target: { value: '+34699999999' } });
+
+        expect(screen.getByRole('button', { name: /resendButton/ })).toBeDisabled();
+      });
+
+      it('is not there on a listing that is online', () => {
+        renderStep(live);
+
+        fireEvent.click(screen.getByRole('button', { name: /stepContact/ }));
+
+        expect(screen.queryByRole('button', { name: /resendButton/ })).not.toBeInTheDocument();
+      });
+
+      it('is not there on a paid listing that ended: its link stays open to renew', () => {
+        renderStep({ ...live, status: 'EXPIRED', paidAt: new Date('2026-09-01') } as AdminListing);
+
+        fireEvent.click(screen.getByRole('button', { name: /stepContact/ }));
+
+        expect(screen.queryByRole('button', { name: /resendButton/ })).not.toBeInTheDocument();
+      });
     });
 
     it('moves the end a month on with "Prolongar 1 mes"', async () => {

@@ -162,6 +162,7 @@ export default function ListingWorkspace({ initial, mercadillos, scouts, tagOpti
           setIsForPerson(forPerson);
           setIsJustPublished(true);
         }}
+        onResent={setListing}
         step={shownStep}
         onStep={setStep}
       />

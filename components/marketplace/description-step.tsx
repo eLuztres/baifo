@@ -50,6 +50,7 @@ import type { Locale } from '@/lib/i18n-core';
 import { nextEventStart, repeatOf, toRepeat, type RepeatInput } from '@/lib/event-repeat';
 import AddressInput from './address-input';
 import EventRepeatFields from './event-repeat-fields';
+import { sendToPerson } from './send-to-person';
 import TagInput from './tag-input';
 import type { EditorLanguage, EditorTag, MercadilloOption, PartnerEditor, ScoutOption, TagOption } from './editor-types';
 import { PARTNER_PANEL_PATH } from '@/lib/partner-paths';
@@ -78,6 +79,8 @@ interface DescriptionStepProps {
   /** The listing as it is after sending: the AI writes it now. */
   /** isForPerson: "Enviar a la persona", the listing waits for their OK instead of going online. */
   onSent: (listing: AdminListing, isForPerson?: boolean) => void;
+  /** "Reenviar": the link went to the person again, so the listing waits for their OK. */
+  onResent: (listing: AdminListing) => void;
   /** The step the workspace's bar shows: 0 the pictures (only the finish button here), 1 the description, 2 the contact. */
   step: number;
   /** Opens the step where something is missing. */
@@ -87,7 +90,7 @@ interface DescriptionStepProps {
 }
 
 /** Steps 2 and 3: everything the admin knows about the item in one text, then the person's contact; the AI turns it into the listing. */
-export default function DescriptionStep({ listing, languages, shopLanguage, mercadillos, scouts, tagOptions, maxTags, listingDays, isAiOnPictures, isUploadingPictures, texts, onSent, step, onStep, partner }: DescriptionStepProps) {
+export default function DescriptionStep({ listing, languages, shopLanguage, mercadillos, scouts, tagOptions, maxTags, listingDays, isAiOnPictures, isUploadingPictures, texts, onSent, onResent, step, onStep, partner }: DescriptionStepProps) {
   const isOnContact = step === 2;
   const isService = listing.type === 'SERVICE';
   const isEvent = listing.type === 'EVENT';
@@ -101,9 +104,8 @@ export default function DescriptionStep({ listing, languages, shopLanguage, merc
   // An existing listing (online, hidden, sold, waiting …) is edited with the same steps and saved, not published.
   const isEditing = listing.status !== 'COLLECTING' && listing.status !== 'PROCESSING';
   const router = useRouter();
-  const [sellerPhone, setSellerPhone] = useState(
-    isEditing && /^\d+$/.test(listing.seller.waId) ? `+${listing.seller.waId}` : !isEditing && partner?.contactPhone ? `+${partner.contactPhone}` : ''
-  );
+  const savedPhone = isEditing && /^\d+$/.test(listing.seller.waId) ? `+${listing.seller.waId}` : '';
+  const [sellerPhone, setSellerPhone] = useState(savedPhone || (!isEditing && partner?.contactPhone ? `+${partner.contactPhone}` : ''));
   // WhatsApp is one way of several: a new listing starts with it, an existing one keeps it only if it has a number.
   const [hasWhatsapp, setHasWhatsapp] = useState(!isEditing || Boolean(sellerPhone));
   const sentPhone = hasWhatsapp ? sellerPhone.trim() : '';
@@ -229,6 +231,20 @@ export default function DescriptionStep({ listing, languages, shopLanguage, merc
     if (error) errorBox.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [error]);
   const [isPending, startTransition] = useTransition();
+  // "Reenviar", in the admin's editor only: a listing sent before, or whose link ran out, goes to the saved number again.
+  // Not a paid one that ended: its link stays open to renew.
+  const canResend = isEditing && !partner && Boolean(savedPhone) && (listing.status === 'AWAITING_PAYMENT' || (listing.status === 'EXPIRED' && !listing.paidAt));
+  const [isResent, setIsResent] = useState(false);
+  const resend = () =>
+    startTransition(async () => {
+      const message = await sendToPerson(listing.id);
+      if (message) return setError(message);
+      setError('');
+      setIsResent(true);
+      // Caducado comes back as "Enviado a la persona": Guardar then starts from there.
+      setTargetStatus('AWAITING_PAYMENT');
+      onResent({ ...listing, status: 'AWAITING_PAYMENT' });
+    });
   // Sent: the AI writes the text, and the pictures may still be on their way. The editor comes once both are there.
   const isWriting = listing.status === 'PROCESSING' && !listing.lastError;
   // The AI at work in the editor (texts, etiquetas, pictures): saving now would keep half its work.
@@ -712,17 +728,35 @@ export default function DescriptionStep({ listing, languages, shopLanguage, merc
                 <Label htmlFor='seller' className='flex items-center gap-2'>
                   <MessageCircle className='size-4 text-muted-foreground' /> {texts.servicePhoneLabel}
                 </Label>
-                <Input
-                  id='seller'
-                  type='tel'
-                  value={sellerPhone}
-                  readOnly={isWriting}
-                  onChange={(event) => setSellerPhone(event.target.value)}
-                  placeholder={texts.sellerPlaceholder}
-                  className='h-12 rounded-2xl bg-background'
-                />
+                <div className='flex gap-2'>
+                  <Input
+                    id='seller'
+                    type='tel'
+                    value={sellerPhone}
+                    readOnly={isWriting}
+                    onChange={(event) => setSellerPhone(event.target.value)}
+                    placeholder={texts.sellerPlaceholder}
+                    className='h-12 min-w-0 flex-1 rounded-2xl bg-background'
+                  />
+                  {/* Goes to the saved number: a changed one is saved with Guardar first. */}
+                  {canResend && (
+                    <Button
+                      variant='outline'
+                      className={cn('h-12 shrink-0 rounded-full px-3', isResent && 'border-primary text-primary')}
+                      disabled={isPending || isWriting || sellerPhone.trim() !== savedPhone}
+                      onClick={resend}
+                    >
+                      {/* Only the icon on the narrowest phones, so a long number keeps its room. */}
+                      {isResent ? <Check /> : <MessageCircle />} <span className='max-[359px]:sr-only'>{isResent ? texts.resentButton : texts.resendButton}</span>
+                    </Button>
+                  )}
+                </div>
                 {/* Wanted ads and events have no seller: the number is the person behind them. */}
-                <p className='text-xs text-muted-foreground'>{isService || isWanted ? texts.servicePhoneHint : listing.type === 'EVENT' ? texts.eventPhoneHint : texts.sellerHint}</p>
+                {isResent ? (
+                  <p className='text-xs text-primary'>{texts.resendLinkHint}</p>
+                ) : (
+                  <p className='text-xs text-muted-foreground'>{isService || isWanted ? texts.servicePhoneHint : listing.type === 'EVENT' ? texts.eventPhoneHint : texts.sellerHint}</p>
+                )}
                 {isWanted && <p className='text-xs text-muted-foreground'>{texts.wantedContactNote}</p>}
               </div>
             )}
