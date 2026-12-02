@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ChevronLeft, Printer } from 'lucide-react';
 import productStyles from '@/app/(root)/product/[slug]/product-view.module.css';
 import ProductMedia from '@/components/ProductMedia';
 import FilterDropdown from '@/components/admin/filter-dropdown';
@@ -423,8 +423,8 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
 
   // A selección's page is long on a phone: the way back is at its top and at its end; opened from the admin, it goes back there.
   const backToList = (
-    <Link href={desde === 'admin' ? '/admin/selecciones' : '/explore'} aria-label={t('MERCADILLO_SEE_ALL_LISTINGS')} className={cn(productStyles.backButton, productStyles.backButtonInPage)}>
-      <ArrowLeft strokeWidth={2.4} aria-hidden />
+    <Link href={desde === 'admin' ? '/admin/selecciones' : '/explore'} className={productStyles.backButton}>
+      <ChevronLeft aria-hidden /> {t('BACK')}
     </Link>
   );
 
@@ -495,7 +495,7 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
             </StickyFilterRow>
 
             {chosenMercadillo && (
-              <section className='relative overflow-hidden rounded-3xl border border-border bg-card px-5 pb-7 pt-10 text-center sm:px-8 sm:py-8'>
+              <section className='relative overflow-hidden rounded-3xl border border-border bg-card px-5 pb-7 pt-16 text-center sm:px-8 sm:py-8'>
                 <PrepareSharePreview src={sharePicturePath(chosenMercadillo)} />
                 {/* The same for every selección: an older portada (before the icon) isn't shown, as it can't be changed. */}
                 <div aria-hidden className='absolute inset-x-0 top-0 h-56 bg-gradient-to-b from-primary/20 to-transparent' />

@@ -27,7 +27,7 @@ test.describe('storefront navigation', () => {
 
     await expect(page).toHaveURL(/\/product\/.+/);
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-    await expect(page.getByRole('link', { name: t('BACK_TO_SHOP') })).toHaveAttribute('href', '/explore');
+    await expect(page.getByRole('link', { name: t('BACK'), exact: true })).toHaveAttribute('href', '/explore');
   });
 
   test('unknown pages show the 404 page', async ({ page }) => {

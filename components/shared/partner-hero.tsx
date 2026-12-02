@@ -20,7 +20,7 @@ interface PartnerHeroProps {
   sharePath: string;
   /** The prefilled WhatsApp message; missing: no contact button (no number, or no OK to show it). */
   contactMessage?: string;
-  /** The round way back, at the top left. */
+  /** The way back, at the top left. */
   back: ReactNode;
   /** The partner itself is looking: its way back into its panel, and the button's name. */
   panel?: { href: string; label: string };
@@ -29,7 +29,7 @@ interface PartnerHeroProps {
 /** The top of a partner's mercadillo page: its sign, name and words, how many listings, and share and contact. */
 export default function PartnerHero({ partnerId, name, text, icon, badge, countLabel, shareTitle, sharePath, contactMessage, back, panel }: PartnerHeroProps) {
   return (
-    <section className='relative overflow-hidden rounded-3xl border border-border bg-card px-5 pb-7 pt-10 text-center sm:px-8 sm:py-8'>
+    <section className='relative overflow-hidden rounded-3xl border border-border bg-card px-5 pb-7 pt-16 text-center sm:px-8 sm:py-8'>
       <div aria-hidden className='absolute inset-x-0 top-0 h-56 bg-gradient-to-b from-primary/20 to-transparent' />
       <div className='absolute left-4 top-4 z-10'>{back}</div>
       <div className='relative flex flex-col items-center gap-4 sm:gap-5'>

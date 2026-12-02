@@ -1,7 +1,7 @@
 import { cache } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, CalendarDays, EyeOff, MapPin, MessageCircle, Repeat } from 'lucide-react';
+import { CalendarDays, ChevronLeft, EyeOff, MapPin, MessageCircle, Repeat } from 'lucide-react';
 import { getProductBySlug } from '@/lib/product';
 import { getAdminProductPreview } from '@/lib/marketplace/admin-preview';
 import { isAdminPreviewSlug } from '@/lib/marketplace/preview-slug';
@@ -223,16 +223,13 @@ const ProductDetailsPage = async (props: ProductPageProps) => {
       {previewPaths && <PrepareSharePreview src={product.previewPath} />}
       {nextRing && BRAND.hasSwipeToNext && <NextRingSwipe href={`/product/${nextRing}${fromFilters ? `?from=${encodeURIComponent(fromFilters)}` : ''}`} />}
       {/* Phones: one screen, the photo then title, price and buttons; the description opens in a pop-up. */}
-      <div className='flex min-h-0 flex-1 flex-col gap-3 lg:grid lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:gap-12'>
-        {/* Phones: the photo full width and edge to edge right under the header, the way back floating on it. */}
-        <div className={cn(styles.photo, 'relative max-sm:-mx-4 max-sm:-mt-8 sm:min-h-[50%] sm:flex-1 lg:min-h-0')}>
-          <Link
-            href={feedHref}
-            aria-label={t('BACK_TO_SHOP')}
-            className={styles.backButton}
-          >
-            <ArrowLeft strokeWidth={2.4} aria-hidden />
-          </Link>
+      <div className='flex min-h-0 flex-1 flex-col gap-3 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-12 lg:gap-y-3'>
+        {/* The way back has its own spot above the photo, so it never covers the picture. */}
+        <Link href={feedHref} className={cn(styles.backButton, 'max-sm:-mt-5')}>
+          <ChevronLeft aria-hidden /> {t('BACK')}
+        </Link>
+        {/* Phones: the photo full width and edge to edge. */}
+        <div className={cn(styles.photo, 'relative max-sm:-mx-4 sm:min-h-[50%] sm:flex-1 lg:row-start-2 lg:min-h-0')}>
           {/* Only the admin gets here before it's online: the photo says so, on phones too. */}
           {isAdminPreviewSlug(slug) && (
             <p className='absolute left-1/2 top-3 z-10 inline-flex max-w-[calc(100%-10rem)] -translate-x-1/2 items-center gap-1.5 rounded-full bg-background/80 px-3 py-1.5 text-xs font-medium shadow-sm backdrop-blur-sm sm:text-sm'>
@@ -250,7 +247,7 @@ const ProductDetailsPage = async (props: ProductPageProps) => {
           />
         </div>
 
-        <div className={cn(styles.details, 'flex min-h-0 flex-col gap-3 max-sm:flex-[1_0_auto] max-sm:justify-center lg:justify-center lg:gap-5')}>
+        <div className={cn(styles.details, 'flex min-h-0 flex-col gap-3 max-sm:flex-[1_0_auto] max-sm:justify-center lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:justify-center lg:gap-5')}>
           {/* Phones: no card around it, just the text under the photo. */}
           <div className='relative flex min-h-0 flex-col gap-3 overflow-hidden rounded-3xl border border-primary/25 bg-card/70 p-4 shadow-2xl shadow-primary/10 backdrop-blur-md max-sm:gap-2 max-sm:border-0 max-sm:bg-transparent max-sm:px-1 max-sm:py-0 max-sm:shadow-none max-sm:backdrop-blur-none sm:gap-4 sm:p-7'>
             {/* A thin gold light along the top edge, like the rim of a jewellery box. */}

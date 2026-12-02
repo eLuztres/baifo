@@ -24,67 +24,48 @@
   display: none;
 }
 
-/* The way back: a dark disc in a ring of the brand's colors, turning slowly with a soft glow behind it. */
+/* The way back: a quiet glass pill with the word, in its own spot so it never covers a photo. It stays still. */
 .backButton {
-  position: absolute;
-  top: 0.75rem;
-  left: 0.75rem;
-  z-index: 10;
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 50%;
-  isolation: isolate;
-  color: var(--foreground);
-  transition: transform 0.2s ease;
-}
-
-/* The same button in a page's own flow, where there's no photo to sit on. */
-.backButtonInPage {
   position: relative;
-  top: auto;
-  left: auto;
+  display: inline-flex;
   flex-shrink: 0;
+  align-self: flex-start;
+  justify-self: start;
+  align-items: center;
+  gap: 0.125rem;
+  height: 2.25rem;
+  padding: 0 0.875rem 0 0.5rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent);
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--background) 55%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.22);
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.2s ease;
 }
 
-.backButton::before,
+/* A finger-sized tap area around the slim pill. */
 .backButton::after {
   content: '';
   position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: 50%;
-  background: conic-gradient(var(--primary), var(--accent), var(--chart-3), var(--primary));
-}
-
-.backButton::before {
-  inset: -2px;
-  filter: blur(7px);
-  opacity: 0.75;
-  transition: opacity 0.2s ease;
+  inset: -4px;
 }
 
 .backButton svg {
-  width: calc(100% - 5px);
-  height: calc(100% - 5px);
-  padding: 0.5625rem;
-  border-radius: 50%;
-  background: var(--background);
-  transition: transform 0.2s ease;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
 }
 
-.backButton:hover::before,
-.backButton:active::before {
-  opacity: 1;
-}
-
-.backButton:hover svg {
-  transform: translateX(-1px);
-}
-
-.backButton:active {
-  transform: scale(0.88);
+/* Only real hover: on phones it would stay lit after a tap. */
+@media (hover: hover) {
+  .backButton:hover {
+    background: color-mix(in oklab, var(--background) 80%, transparent);
+  }
 }
 
 .backButton:focus-visible {
@@ -92,20 +73,7 @@
   outline-offset: 3px;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .backButton::before,
-  .backButton::after {
-    animation: backButtonTurn 5s linear infinite;
-  }
-}
-
-@keyframes backButtonTurn {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Phones: the screen minus the header (h-16) and main's pt-8, which the photo pulls itself up into. */
+/* Phones: the screen minus the header (h-16) and main's pt-8, which the way back pulls itself up into. */
 @media (max-width: 639px) {
   .view {
     height: calc(100svh - 6rem);
