@@ -64,6 +64,23 @@ export function pickRowSpots(listingCount: number, rowCount: number, rank: (key:
   });
 }
 
+// The first partner's card comes after this many listings, the next ones after every few more: all on the first screens, phones too.
+const FIRST_PARTNER_CARD = 3;
+const PARTNER_CARD_STEP = 6;
+
+/**
+ * Where each partner's card goes among the grid's cards (listings and partner cards together), in `keys` order: near the
+ * top, which one first chosen by `rank` per visitor. A short list puts the rest at its end.
+ */
+export function pickPartnerCardCells(listingCount: number, keys: string[], rank: (key: string) => number = () => Math.random()): number[] {
+  const order = keys.map((key, index) => ({ index, rank: rank(key) })).sort((a, b) => a.rank - b.rank);
+  const cells = new Array<number>(keys.length);
+  order.forEach(({ index }, place) => {
+    cells[index] = Math.min(FIRST_PARTNER_CARD + place * (PARTNER_CARD_STEP + 1), listingCount + place);
+  });
+  return cells;
+}
+
 // Cards between a selección's row and its own listings in the grid: on a phone six lines, on a computer three, never on one screen.
 export const ROW_LISTING_GAP = 12;
 

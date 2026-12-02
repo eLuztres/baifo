@@ -44,7 +44,7 @@ interface PartnerFormProps {
   onCancel?: () => void;
 }
 
-const DEFAULT_MAX_LISTINGS = 20;
+const DEFAULT_MAX_LISTINGS = 10;
 
 /** A partner's mercadillo: its name and words in every language, its sign and its WhatsApp; for the admin also its link name and limit. */
 export default function PartnerForm({ locales, partner, isAdminForm, texts, onSaved, onCancel }: PartnerFormProps) {

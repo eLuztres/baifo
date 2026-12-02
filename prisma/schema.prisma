@@ -145,7 +145,7 @@ model Partner {
   // The secret part of its panel link (/gestionar/<token>); a new one makes the old link stop working.
   token        String       @unique
   // How many listings it can have at once (online, hidden or being written); events count too.
-  maxListings  Int          @default(20)
+  maxListings  Int          @default(10)
   createdAt    DateTime     @default(now()) @db.Timestamp(6)
   submissions  Submission[]
 }

@@ -28,7 +28,7 @@ import { getSignedInPartner } from '@/lib/partner-access';
 import { PARTNER_PANEL_PATH } from '@/lib/partner-paths';
 import PartnerCard from '@/components/shared/partner-card';
 import PartnerHero from '@/components/shared/partner-hero';
-import { getMercadillos, mercadilloIdsOf, pickRowSpots, spreadRowListings, type Mercadillo } from '@/lib/mercadillos';
+import { getMercadillos, mercadilloIdsOf, pickPartnerCardCells, pickRowSpots, spreadRowListings, type Mercadillo } from '@/lib/mercadillos';
 import { formatShortDay } from '@/lib/event-date';
 import { isInToday, TODAY_ID, TODAY_SLUG, todayListings, todaySelection } from '@/lib/today';
 import { getTagOptions } from '@/lib/tags';
@@ -211,21 +211,27 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
         )
         .filter((row) => row.listings.length > 0)
     : [];
-  // Hoy's row is always the first thing in the list; the others keep their random spots.
-  const otherRows = rows.filter((row) => row.mercadillo.id !== TODAY_ID);
-  const otherSpots = pickRowSpots(shown.length, otherRows.length, seededRank(mixSeed), otherRows.map((row) => row.mercadillo.id));
-  const rowSpots = rows.map((row) => (row.mercadillo.id === TODAY_ID ? 0 : otherSpots[otherRows.indexOf(row)]));
-  // A selección's listings are in the grid too, far from its row, so nobody misses them by not scrolling the row.
-  const gridListings = isPlainList ? spreadRowListings(shown, new Map(rows.map((row, index) => [row.mercadillo.id, rowSpots[index]]))) : shown;
-  const rowsAt = (spot: number) => rows.filter((_, index) => rowSpots[index] === spot);
-  const rowsAfterGrid = rows.filter((_, index) => rowSpots[index] >= gridListings.length);
-  // Each partner's mercadillo is one card in the plain list, at its own random spot, while it has listings to show.
+  // Each partner's mercadillo is one card in the plain list, near the top, while it has listings to show.
   const partnerCards = isPlainList
     ? partners.map((partner) => ({ partner, listings: listings.filter((listing) => listing.partnerId === partner.id) })).filter((card) => card.listings.length > 0)
     : [];
-  const partnerSpots = pickRowSpots(gridListings.length, partnerCards.length, seededRank(mixSeed), partnerCards.map((card) => `partner-${card.partner.id}`));
-  const partnerCardsAt = (spot: number) => partnerCards.filter((_, index) => partnerSpots[index] === spot);
-  const partnerCardsAfterGrid = partnerCards.filter((_, index) => partnerSpots[index] >= gridListings.length);
+  const partnerCells = pickPartnerCardCells(shown.length, partnerCards.map((card) => `partner-${card.partner.id}`), seededRank(mixSeed));
+  const cellCount = shown.length + partnerCards.length;
+  // Hoy's row is always the first thing in the list; the others keep their random spots. Spots count the partners' cards
+  // too, so a row never leaves the line before it half empty.
+  const otherRows = rows.filter((row) => row.mercadillo.id !== TODAY_ID);
+  const otherSpots = pickRowSpots(cellCount, otherRows.length, seededRank(mixSeed), otherRows.map((row) => row.mercadillo.id));
+  const rowSpots = rows.map((row) => (row.mercadillo.id === TODAY_ID ? 0 : otherSpots[otherRows.indexOf(row)]));
+  const listingsBefore = (cell: number) => cell - partnerCells.filter((partnerCell) => partnerCell < cell).length;
+  // A selección's listings are in the grid too, far from its row, so nobody misses them by not scrolling the row.
+  const gridListings = isPlainList ? spreadRowListings(shown, new Map(rows.map((row, index) => [row.mercadillo.id, listingsBefore(rowSpots[index])]))) : shown;
+  const nextListings = [...gridListings];
+  const gridCells = Array.from({ length: cellCount }, (_, cell) => {
+    const partnerCard = partnerCards[partnerCells.indexOf(cell)];
+    return partnerCard ? { partnerCard } : { listing: nextListings.shift()! };
+  });
+  const rowsAt = (spot: number) => rows.filter((_, index) => rowSpots[index] === spot);
+  const rowsAfterGrid = rows.filter((_, index) => rowSpots[index] >= cellCount);
 
   // A listing's way back returns to these same filters.
   const activeFilters = new URLSearchParams(Object.entries({ q, tipo, precio, seleccion, etiqueta, socio: chosenPartner?.slug }).filter((entry): entry is [string, string] => Boolean(entry[1]))).toString();
@@ -497,13 +503,11 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
               </p>
             ) : (
               <ul className='grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4'>
-                {gridListings.map((listing, index) => [
+                {gridCells.map(({ listing, partnerCard }, index) => [
                   ...rowsAt(index).map(renderRow),
-                  ...partnerCardsAt(index).map(renderPartnerCard),
-                  <li key={listing.id} data-anchor={listing.id}>{renderCard(listing)}</li>,
+                  partnerCard ? renderPartnerCard(partnerCard) : <li key={listing.id} data-anchor={listing.id}>{renderCard(listing)}</li>,
                 ])}
                 {rowsAfterGrid.map(renderRow)}
-                {partnerCardsAfterGrid.map(renderPartnerCard)}
               </ul>
             )}
             {(chosenMercadillo || chosenPartner) && <div className='flex justify-center'>{backToList}</div>}

@@ -1,4 +1,4 @@
-import { pickRowSpots } from '@/lib/mercadillos';
+import { pickPartnerCardCells, pickRowSpots } from '@/lib/mercadillos';
 import { seededRank } from '@/lib/fresh-mix';
 
 jest.mock('@/db/prisma', () => ({ prisma: {} }));
@@ -59,5 +59,37 @@ describe('pickRowSpots', () => {
 
   it('gives the same spots for the same seed', () => {
     expect(pickRowSpots(74, 3, seededRank('abc'))).toEqual(pickRowSpots(74, 3, seededRank('abc')));
+  });
+});
+
+describe('pickPartnerCardCells', () => {
+  const byName = (ranks: Record<string, number>) => (key: string) => ranks[key];
+
+  it('puts the first card after 3 listings, then one every 6 listings', () => {
+    expect(pickPartnerCardCells(40, ['a', 'b', 'c'], byName({ a: 0.1, b: 0.2, c: 0.3 }))).toEqual([3, 10, 17]);
+  });
+
+  it('lets the rank choose which partner comes first', () => {
+    expect(pickPartnerCardCells(40, ['a', 'b'], byName({ a: 0.9, b: 0.1 }))).toEqual([10, 3]);
+  });
+
+  it('puts the cards at the end of a short list, each in its own cell', () => {
+    expect(pickPartnerCardCells(2, ['a', 'b'], byName({ a: 0.1, b: 0.2 }))).toEqual([2, 3]);
+    expect(pickPartnerCardCells(0, ['a'])).toEqual([0]);
+    expect(pickPartnerCardCells(8, ['a', 'b'], byName({ a: 0.1, b: 0.2 }))).toEqual([3, 9]);
+  });
+
+  it('never gives two cards the same cell, nor one past the grid', () => {
+    for (let run = 0; run < 50; run++) {
+      const listingCount = Math.floor(Math.random() * 40);
+      const keys = ['a', 'b', 'c', 'd', 'e'];
+      const cells = pickPartnerCardCells(listingCount, keys);
+      expect(new Set(cells).size).toBe(keys.length);
+      expect(Math.max(...cells)).toBeLessThan(listingCount + keys.length);
+    }
+  });
+
+  it('gives the same cells for the same seed', () => {
+    expect(pickPartnerCardCells(40, ['a', 'b', 'c'], seededRank('abc'))).toEqual(pickPartnerCardCells(40, ['a', 'b', 'c'], seededRank('abc')));
   });
 });
