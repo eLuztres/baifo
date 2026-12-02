@@ -20,16 +20,17 @@ export default async function PartnerLayout({ children }: Readonly<{ children: R
     <div className='flex min-h-dvh flex-col'>
       <header className='sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md'>
         <div className='container mx-auto flex h-14 items-center gap-3 px-4 sm:h-16'>
-          <Link href={PARTNER_PANEL_PATH} className='flex min-w-0 items-center gap-2 sm:gap-3'>
-            <BrandLogo className='h-8 shrink-0 sm:h-10' />
-            {partner && (
-              <>
-                <span aria-hidden className='h-7 w-px shrink-0 bg-border' />
-                <MercadilloIcon src={partner.icon} className='size-8' />
-                <span className='truncate font-display text-xl max-[359px]:hidden'>{localize(partner.name, locale)}</span>
-              </>
-            )}
+          {/* The way back to the shop, as in the admin; its own box, so the name next to it can't squeeze the logo. */}
+          <Link href='/' className='shrink-0'>
+            <BrandLogo className='h-8 sm:h-10' />
           </Link>
+          {partner && (
+            <Link href={PARTNER_PANEL_PATH} className='flex min-w-0 items-center gap-2 sm:gap-3'>
+              <span aria-hidden className='h-7 w-px shrink-0 bg-border' />
+              <MercadilloIcon src={partner.icon} className='size-8' />
+              <span className='truncate font-display text-xl max-[359px]:hidden'>{localize(partner.name, locale)}</span>
+            </Link>
+          )}
           <div className='ml-auto flex shrink-0 items-center gap-2'>
             {partner && (
               <Button asChild variant='outline' size='sm' className='h-8 rounded-full text-xs sm:h-9 sm:text-sm'>
