@@ -754,6 +754,8 @@
   "PARTNER_CONTACT_MESSAGE": "Hola, he visto vuestro mercadillo {name} en {shop}: {url}",
   "PARTNER_NAMED": "Mercadillo {name}",
   "PARTNER_BADGE": "Mercadillo",
+  "PARTNERS_ROW_NAME": "Mercadillos",
+  "PARTNERS_ROW_TEXT": "Los mercadillos de {shop}, cada uno con sus anuncios.",
   "PARTNER_CREATED": "Mercadillo creado",
   "PARTNER_UPDATED": "Mercadillo guardado",
   "PARTNER_DELETED": "Mercadillo eliminado",

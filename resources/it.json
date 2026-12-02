@@ -754,6 +754,8 @@
   "PARTNER_CONTACT_MESSAGE": "Ciao, ho visto il vostro mercatino {name} su {shop}: {url}",
   "PARTNER_NAMED": "Mercatino {name}",
   "PARTNER_BADGE": "Mercatino",
+  "PARTNERS_ROW_NAME": "Mercatini",
+  "PARTNERS_ROW_TEXT": "I mercatini di {shop}, ognuno con i suoi annunci.",
   "PARTNER_CREATED": "Mercatino creato",
   "PARTNER_UPDATED": "Mercatino salvato",
   "PARTNER_DELETED": "Mercatino eliminato",

@@ -754,6 +754,8 @@
   "PARTNER_CONTACT_MESSAGE": "Hallo, ich habe euren Markt {name} auf {shop} gesehen: {url}",
   "PARTNER_NAMED": "Markt {name}",
   "PARTNER_BADGE": "Markt",
+  "PARTNERS_ROW_NAME": "Märkte",
+  "PARTNERS_ROW_TEXT": "Die Märkte von {shop}, jeder mit seinen Anzeigen.",
   "PARTNER_CREATED": "Markt erstellt",
   "PARTNER_UPDATED": "Markt gespeichert",
   "PARTNER_DELETED": "Markt gelöscht",

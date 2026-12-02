@@ -754,6 +754,8 @@
   "PARTNER_CONTACT_MESSAGE": "Bonjour, j’ai vu votre marché {name} sur {shop} : {url}",
   "PARTNER_NAMED": "Marché {name}",
   "PARTNER_BADGE": "Marché",
+  "PARTNERS_ROW_NAME": "Marchés",
+  "PARTNERS_ROW_TEXT": "Les marchés de {shop}, chacun avec ses annonces.",
   "PARTNER_CREATED": "Marché créé",
   "PARTNER_UPDATED": "Marché enregistré",
   "PARTNER_DELETED": "Marché supprimé",

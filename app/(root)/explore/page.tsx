@@ -64,6 +64,9 @@ const CARD_TURN_MS = 4000;
 // Chosen on the server, per visit, so the list never looks the same and the page's first paint already shows it.
 const randomStart = () => Math.floor(Math.random() * 1000);
 
+// A card in a row is narrower than in the grid (mercadillo-row.tsx).
+const ROW_CARD_SIZES = '(min-width: 1280px) 20vw, (min-width: 768px) 27vw, 62vw';
+
 // A suggestion only needs the start of a long description.
 const SUGGESTION_TEXT_LENGTH = 400;
 
@@ -226,16 +229,20 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
         )
         .filter((row) => row.listings.length > 0)
     : [];
-  // Each partner's mercadillo is one card in the plain list, near the top; a search shows the ones it finds.
+  // The plain list has the partners' mercadillos in a row of their own, right under Hoy; a search or the Mercadillo kind
+  // shows the ones it finds as cards in the grid.
   const isPlainSearch = words.length > 0 && types.length === 0 && !chosenRange;
-  const partnerCards = isPlainList ? allPartnerCards : isMercadilloChosen || isPlainSearch ? foundPartnerCards : [];
+  // Which one comes first is mixed per visitor, as their cards in the grid were: a phone shows little more than one.
+  const partnerRank = seededRank(mixSeed);
+  const rowPartnerCards = isPlainList ? [...allPartnerCards].sort((a, b) => partnerRank(`partner-${a.partner.id}`) - partnerRank(`partner-${b.partner.id}`)) : [];
+  const partnerCards = isMercadilloChosen || isPlainSearch ? foundPartnerCards : [];
   const partnerCells = pickPartnerCardCells(shown.length, partnerCards.map((card) => `partner-${card.partner.id}`), seededRank(mixSeed));
   const cellCount = shown.length + partnerCards.length;
-  // Hoy's row is always the first thing in the list; the others keep their random spots. Spots count the partners' cards
-  // too, so a row never leaves the line before it half empty.
-  const otherRows = rows.filter((row) => row.mercadillo.id !== TODAY_ID);
+  // Hoy's row is always the first thing in the list, then the mercadillos' row; the others keep their random spots.
+  const todayRow = rows.find((row) => row.mercadillo.id === TODAY_ID);
+  const otherRows = rows.filter((row) => row !== todayRow);
   const otherSpots = pickRowSpots(cellCount, otherRows.length, seededRank(mixSeed), otherRows.map((row) => row.mercadillo.id));
-  const rowSpots = rows.map((row) => (row.mercadillo.id === TODAY_ID ? 0 : otherSpots[otherRows.indexOf(row)]));
+  const rowSpots = rows.map((row) => (row === todayRow ? 0 : otherSpots[otherRows.indexOf(row)]));
   const listingsBefore = (cell: number) => cell - partnerCells.filter((partnerCell) => partnerCell < cell).length;
   // A selección's listings are in the grid too, far from its row, so nobody misses them by not scrolling the row.
   const gridListings = isPlainList ? spreadRowListings(shown, new Map(rows.map((row, index) => [row.mercadillo.id, listingsBefore(rowSpots[index])]))) : shown;
@@ -244,8 +251,8 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
     const partnerCard = partnerCards[partnerCells.indexOf(cell)];
     return partnerCard ? { partnerCard } : { listing: nextListings.shift()! };
   });
-  const rowsAt = (spot: number) => rows.filter((_, index) => rowSpots[index] === spot);
-  const rowsAfterGrid = rows.filter((_, index) => rowSpots[index] >= cellCount);
+  const rowsAt = (spot: number) => otherRows.filter((_, index) => otherSpots[index] === spot);
+  const rowsAfterGrid = otherRows.filter((_, index) => otherSpots[index] >= cellCount);
 
   // A listing's way back returns to these same filters.
   const activeFilters = new URLSearchParams(Object.entries({ q, tipo, precio, seleccion, etiqueta, socio: chosenPartner?.slug }).filter((entry): entry is [string, string] => Boolean(entry[1]))).toString();
@@ -355,18 +362,38 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
     );
   };
 
-  // A full-width line of the grid: the Mercadillo's heading, then its listings to swipe through.
-  const renderPartnerCard = ({ partner, listings: partnerListings }: (typeof partnerCards)[number]) => (
-    <li key={`partner-${partner.id}`} data-anchor={`partner-${partner.id}`}>
-      <PartnerCard
-        href={partnerPath(partner.slug)}
-        name={localize(partner.name, locale)}
-        text={localize(partner.text, locale)}
-        icon={partner.icon}
-        pictures={partnerListings.map((listing) => listing.image).filter(Boolean)}
-        badge={t('PARTNER_BADGE')}
-        countLabel={partnerListings.length === 1 ? t('MERCADILLO_COUNT_ONE') : t('MERCADILLO_COUNT', { count: partnerListings.length })}
-      />
+  const renderPartnerCard = ({ partner, listings: partnerListings }: (typeof allPartnerCards)[number], sizes?: string) => (
+    <PartnerCard
+      href={partnerPath(partner.slug)}
+      name={localize(partner.name, locale)}
+      text={localize(partner.text, locale)}
+      icon={partner.icon}
+      pictures={partnerListings.map((listing) => listing.image).filter(Boolean)}
+      badge={t('PARTNER_BADGE')}
+      countLabel={partnerListings.length === 1 ? t('MERCADILLO_COUNT_ONE') : t('MERCADILLO_COUNT', { count: partnerListings.length })}
+      sizes={sizes}
+    />
+  );
+
+  // Built like Hoy's row, with the shop sign; its heading leads to the Mercadillo kind, all of them in the grid.
+  const partnersRow = rowPartnerCards.length > 0 && (
+    // One line between it and Hoy's row, not two.
+    <li key='mercadillos' data-anchor='mercadillos' className={cn('col-span-full', todayRow && '[&>section]:border-t-0')}>
+      <MercadilloRow
+        name={t('PARTNERS_ROW_NAME')}
+        heading={t('PARTNERS_ROW_NAME')}
+        text={t('PARTNERS_ROW_TEXT', { shop: APP_NAME })}
+        icon={null}
+        href={`/explore?tipo=${MERCADILLO_FILTER_PARAM}`}
+        seeAllLabel={t('MERCADILLO_SEE_ALL')}
+        pageLabel={t('MERCADILLO_PAGE')}
+        backLabel={t('MERCADILLO_SCROLL_BACK')}
+        nextLabel={t('MERCADILLO_SCROLL_NEXT')}
+      >
+        {rowPartnerCards.map((card) => (
+          <MercadilloRowItem key={card.partner.id}>{renderPartnerCard(card, ROW_CARD_SIZES)}</MercadilloRowItem>
+        ))}
+      </MercadilloRow>
     </li>
   );
 
@@ -387,7 +414,7 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
           nextLabel={t('MERCADILLO_SCROLL_NEXT')}
         >
           {row.listings.map((listing) => (
-            <MercadilloRowItem key={listing.id}>{renderCard(listing, '(min-width: 1280px) 20vw, (min-width: 768px) 27vw, 62vw')}</MercadilloRowItem>
+            <MercadilloRowItem key={listing.id}>{renderCard(listing, ROW_CARD_SIZES)}</MercadilloRowItem>
           ))}
         </MercadilloRow>
       </li>
@@ -523,15 +550,23 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
               />
             )}
 
-            {shown.length === 0 && partnerCards.length === 0 ? (
+            {shown.length === 0 && partnerCards.length === 0 && rowPartnerCards.length === 0 ? (
               <p className='rounded-3xl border border-dashed border-border p-12 text-center text-muted-foreground'>
                 {words.length > 0 ? t('EXPLORE_SEARCH_NONE', { query: q.trim() }) : texts.empty}
               </p>
             ) : (
               <ul className='grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4'>
+                {todayRow && renderRow(todayRow)}
+                {partnersRow}
                 {gridCells.map(({ listing, partnerCard }, index) => [
                   ...rowsAt(index).map(renderRow),
-                  partnerCard ? renderPartnerCard(partnerCard) : <li key={listing.id} data-anchor={listing.id}>{renderCard(listing)}</li>,
+                  partnerCard ? (
+                    <li key={`partner-${partnerCard.partner.id}`} data-anchor={`partner-${partnerCard.partner.id}`}>
+                      {renderPartnerCard(partnerCard)}
+                    </li>
+                  ) : (
+                    <li key={listing.id} data-anchor={listing.id}>{renderCard(listing)}</li>
+                  ),
                 ])}
                 {rowsAfterGrid.map(renderRow)}
               </ul>
