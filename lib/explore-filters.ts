@@ -9,6 +9,9 @@ export const TYPE_FILTERS: { params: string[]; labelKey: TranslationKey; types: 
   { params: ['eventos'], labelKey: 'EXPLORE_TYPE_EVENT', types: ['EVENT'] },
 ];
 
+/** The kinds' filter also offers the partners' mercadillos: chosen, the list shows only their cards. */
+export const MERCADILLO_FILTER_PARAM = 'mercadillos';
+
 /** "a,b" → ["a", "b"]; missing → []. */
 export const listParam = (param?: string) => param?.split(',').filter(Boolean) ?? [];
 

@@ -46,7 +46,7 @@ import { metaDescription, pageAlternates } from '@/lib/seo';
 import { foldText, mainMatches, queryWords, type SearchableText } from '@/lib/search-text';
 import TagBadges from '@/components/shared/product/tag-badges';
 import { findTagByParam, tagHref, tagNameIn } from '@/lib/tag-names';
-import { chosenTypeFilters, currentExploreLink, inScopeOf, ofTypes, TYPE_FILTERS } from '@/lib/explore-filters';
+import { chosenTypeFilters, currentExploreLink, inScopeOf, listParam, MERCADILLO_FILTER_PARAM, ofTypes, TYPE_FILTERS } from '@/lib/explore-filters';
 import { isInPriceRange, parsePriceRange, priceRanges } from '@/lib/price-ranges';
 import { cn, formatNumber, formatPriceTag } from '@/lib/utils';
 import { freshMix, MIX_COOKIE, readMixSeed, seededRank } from '@/lib/fresh-mix';
@@ -160,6 +160,8 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
   const isApartListing = (listing: { mercadilloIds: string[] }) => listing.mercadilloIds.some((id) => apartIds.has(id));
   // A partner's mercadillo shows its listings on its own page; the plain list has its card instead.
   const feedListings = listings.filter((listing) => !isApartListing(listing) && !listing.partnerId);
+  // A search finds the mercadillos' listings too.
+  const searchableListings = listings.filter((listing) => !isApartListing(listing));
   const sellerNames = await getSellerNames(listings.map((listing) => listing.id));
   const todayCount = listings.filter((listing) => listing.mercadilloIds.includes(TODAY_ID)).length;
   // Hoy goes first, and only while it has listings.
@@ -191,18 +193,31 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
   const chosenTag = findTagByParam(feedListings.flatMap((listing) => listing.tags), etiqueta);
   const inChosen = chosenPartner
     ? listings.filter((listing) => listing.partnerId === chosenPartner.id)
-    : inScopeOf(chosenMercadillo ? listings : feedListings, { mercadilloId: chosenMercadillo?.id, tagId: chosenTag?.id });
+    : inScopeOf(chosenMercadillo ? listings : words.length > 0 ? searchableListings : feedListings, { mercadilloId: chosenMercadillo?.id, tagId: chosenTag?.id });
   // Hoy keeps its own order: today's events first, then the newest.
   const inScope = chosenMercadillo?.id === TODAY_ID ? todayListings(inChosen) : chosenMercadillo?.isApart ? newestFirst(inChosen) : inChosen;
   const found = words.length > 0 ? mainMatches(inScope, searchTextOf, words) : inScope;
+  // The partners' mercadillos, each while it has listings to show; a search finds one by its name and words, in any language.
+  const allPartnerCards = partners
+    .map((partner) => ({ partner, listings: listings.filter((listing) => listing.partnerId === partner.id) }))
+    .filter((card) => card.listings.length > 0);
+  const partnerTextOf = ({ partner }: (typeof allPartnerCards)[number]): SearchableText => ({
+    names: Object.values(partner.name).filter(Boolean).map((name) => foldText(name!)).join(' | '),
+    rest: foldText(Object.values(partner.text).filter(Boolean).join(' ')),
+  });
+  // Choosing "Mercadillo" as the kind shows only their cards; not inside a selección, a mercadillo's page or an etiqueta.
+  const canChooseMercadillos = !chosenMercadillo && !chosenPartner && !chosenTag;
+  const foundPartnerCards = !canChooseMercadillos ? [] : words.length > 0 ? mainMatches(allPartnerCards, partnerTextOf, words) : allPartnerCards;
+  const isMercadilloChosen = canChooseMercadillos && listParam(tipo).includes(MERCADILLO_FILTER_PARAM);
   const chosenFilters = chosenTypeFilters(tipo);
   const types = chosenFilters.flatMap((filter) => filter.types);
-  const ofType = ofTypes(found, types);
-  const chosenRange = parsePriceRange(PRICE_RANGES, precio);
+  const ofType = isMercadilloChosen ? [] : ofTypes(found, types);
+  // Mercadillos have no price: an older price choice in the link is left out.
+  const chosenRange = isMercadilloChosen ? undefined : parsePriceRange(PRICE_RANGES, precio);
   const shown = chosenRange ? ofType.filter((listing) => isInPriceRange(listing.price, chosenRange)) : ofType;
 
   // Only the plain list has rows: a search or filter shows every match in the grid.
-  const isPlainList = !chosenMercadillo && !chosenPartner && !chosenTag && words.length === 0 && types.length === 0 && !chosenRange;
+  const isPlainList = canChooseMercadillos && words.length === 0 && types.length === 0 && !chosenRange && !isMercadilloChosen;
   const rows = isPlainList
     ? selecciones
         .map((option) => ({ mercadillo: option, listings: listings.filter((listing) => listing.mercadilloIds.includes(option.id)) }))
@@ -211,10 +226,9 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
         )
         .filter((row) => row.listings.length > 0)
     : [];
-  // Each partner's mercadillo is one card in the plain list, near the top, while it has listings to show.
-  const partnerCards = isPlainList
-    ? partners.map((partner) => ({ partner, listings: listings.filter((listing) => listing.partnerId === partner.id) })).filter((card) => card.listings.length > 0)
-    : [];
+  // Each partner's mercadillo is one card in the plain list, near the top; a search shows the ones it finds.
+  const isPlainSearch = words.length > 0 && types.length === 0 && !chosenRange;
+  const partnerCards = isPlainList ? allPartnerCards : isMercadilloChosen || isPlainSearch ? foundPartnerCards : [];
   const partnerCells = pickPartnerCardCells(shown.length, partnerCards.map((card) => `partner-${card.partner.id}`), seededRank(mixSeed));
   const cellCount = shown.length + partnerCards.length;
   // Hoy's row is always the first thing in the list; the others keep their random spots. Spots count the partners' cards
@@ -237,23 +251,30 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
   const activeFilters = new URLSearchParams(Object.entries({ q, tipo, precio, seleccion, etiqueta, socio: chosenPartner?.slug }).filter((entry): entry is [string, string] => Boolean(entry[1]))).toString();
   const hrefOf = (listing: Listing) => `/product/${listing.slug}${activeFilters ? `?from=${encodeURIComponent(activeFilters)}` : ''}`;
   // On a partner's page the search stays there and finds its listings; the kinds and etiquetas would lead away.
-  const searchListings: SearchListing[] = (chosenPartner ? inChosen : feedListings).map((listing) => {
-    const text = searchTextOf(listing);
-    return {
-      href: hrefOf(listing),
-      name: localizeProduct(listing, locale).name,
-      image: listing.image,
-      text: { names: text.names, rest: text.rest.slice(0, SUGGESTION_TEXT_LENGTH) },
-    };
-  });
-  const searchChoices: SearchChoice[] = TYPE_FILTERS.map((filter) => ({ filter, count: feedListings.filter((listing) => filter.types.includes(listing.type)).length }))
+  const searchListings: SearchListing[] = [
+    // A mercadillo is suggested by its name too, and leads straight to its page.
+    ...(chosenPartner ? [] : allPartnerCards).map((card) => ({
+      href: partnerPath(card.partner.slug),
+      name: localize(card.partner.name, locale),
+      image: card.partner.icon ?? card.listings[0].image,
+      text: partnerTextOf(card),
+    })),
+    ...(chosenPartner ? inChosen : searchableListings).map((listing) => {
+      const text = searchTextOf(listing);
+      return {
+        href: hrefOf(listing),
+        name: localizeProduct(listing, locale).name,
+        image: listing.image,
+        text: { names: text.names, rest: text.rest.slice(0, SUGGESTION_TEXT_LENGTH) },
+      };
+    }),
+  ];
+  const searchChoices: SearchChoice[] = [
+    ...TYPE_FILTERS.map((filter) => ({ param: filter.params[0], label: t(filter.labelKey), count: feedListings.filter((listing) => filter.types.includes(listing.type)).length })),
+    { param: MERCADILLO_FILTER_PARAM, label: t('PARTNER_BADGE'), count: allPartnerCards.length },
+  ]
     .filter(({ count }) => count > 0)
-    .map(({ filter, count }) => ({
-      href: `/explore?tipo=${filter.params[0]}`,
-      label: t(filter.labelKey),
-      count,
-      text: { names: foldText(t(filter.labelKey)), rest: '' },
-    }));
+    .map(({ param, label, count }) => ({ href: `/explore?tipo=${param}`, label, count, text: { names: foldText(label), rest: '' } }));
   // Every etiqueta on a listing, once, with how many listings carry it; found by its name in any language.
   const tagCounts = new Map<string, { tag: Listing['tags'][number]; count: number }>();
   for (const tag of feedListings.flatMap((listing) => listing.tags)) tagCounts.set(tag.id, { tag, count: (tagCounts.get(tag.id)?.count ?? 0) + 1 });
@@ -264,6 +285,7 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
     text: { names: Object.values(tag.names).filter(Boolean).map((name) => foldText(name!)).join(' | '), rest: '' },
   }));
   const shownTag = chosenTag ? tagNameIn(chosenTag.names, locale) : '';
+  const typeChoice = isMercadilloChosen ? [MERCADILLO_FILTER_PARAM] : chosenFilters.map((filter) => filter.params[0]);
   // Each range with how many of the listings left by the other filters it holds; empty ones hide, the chosen one stays.
   const priceOptions = PRICE_RANGES.map((range) => ({
     value: range.value,
@@ -416,15 +438,19 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
                   label={texts.typeFilter}
                   allLabel={texts.all}
                   param='tipo'
-                  options={TYPE_FILTERS.map((filter) => ({
-                    value: filter.params[0],
-                    label: t(filter.labelKey),
-                    count: found.filter((listing) => filter.types.includes(listing.type)).length,
-                  })).filter((option) => option.count > 0 || chosenFilters.some((filter) => filter.params[0] === option.value))}
-                  selected={chosenFilters.map((filter) => filter.params[0])}
+                  options={[
+                    ...TYPE_FILTERS.map((filter) => ({
+                      value: filter.params[0],
+                      label: t(filter.labelKey),
+                      count: found.filter((listing) => filter.types.includes(listing.type)).length,
+                    })),
+                    { value: MERCADILLO_FILTER_PARAM, label: t('PARTNER_BADGE'), count: foundPartnerCards.length },
+                  ].filter((option) => option.count > 0 || typeChoice.includes(option.value))}
+                  selected={typeChoice}
                   isCompact
                   isSingleChoice
-                  className='w-24 sm:w-40 lg:w-44'
+                  // "Mercadillo" needs a wider button on phones; the price filter is gone then, so there's room.
+                  className={cn(isMercadilloChosen ? 'w-32' : 'w-24', 'sm:w-40 lg:w-44')}
                 />
                 {priceOptions.length > 0 && (
                   <FilterDropdown
