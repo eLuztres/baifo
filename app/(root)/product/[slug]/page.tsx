@@ -40,7 +40,7 @@ import { isReservationActive } from '@/lib/reservation';
 import TagBadges from '@/components/shared/product/tag-badges';
 import type { TagNames } from '@/lib/tag-names';
 import { localize, localizeProduct } from '@/lib/localize';
-import { namedPhoto, printableMedia } from '@/lib/print';
+import { namedPhoto, photoName, printableMedia } from '@/lib/print';
 import { getContactMessage } from '@/lib/marketplace/contact-texts';
 import { formatEventDate, isEventOver } from '@/lib/event-date';
 import { repeatOf } from '@/lib/event-repeat';
@@ -95,10 +95,13 @@ export async function generateMetadata(props: ProductPageProps) {
   // An admin's look at a listing not online stays out of search engines.
   if (isAdminPreviewSlug(slug)) return { title: name, robots: { index: false } };
   const cover = coverPicture(product.images);
+  // A shared photo stays in the canonical too: Telegram previews that address, so it shows the chosen picture.
+  const sharedPhoto = namedPhoto(foto, product.allImages);
+  const pagePath = sharedPhoto ? `/product/${slug}?foto=${encodeURIComponent(photoName(sharedPhoto))}` : `/product/${slug}`;
   return {
     title: t(seoTitleKey(product), { name }),
     description: listingMetaDescription(description, t('PRODUCT_SEO_SUFFIX')) || undefined,
-    alternates: await pageAlternates(`/product/${slug}`),
+    alternates: await pageAlternates(pagePath),
     // A shared link shows the listing's own photo; openGraph replaces the layout's whole block, so it repeats the rest.
     ...(cover && {
       openGraph: {

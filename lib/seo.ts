@@ -7,9 +7,11 @@ import { getEnabledLocales, getShopLocale } from '@/lib/i18n-server';
 
 const DESCRIPTION_LENGTH = 155;
 
+const withLangParam = (path: string, locale: string) => `${path}${path.includes('?') ? '&' : '?'}lang=${locale}`;
+
 /** `path` in one language: the shop's own language needs no `?lang=`. */
 export function localizedPath(path: string, locale: string) {
-  return locale === getShopLocale() ? path : `${path}${path.includes('?') ? '&' : '?'}lang=${locale}`;
+  return locale === getShopLocale() ? path : withLangParam(path, locale);
 }
 
 /** Every language of a page, for hreflang in the head and in the sitemap. */
@@ -20,12 +22,14 @@ export function languageAlternates(path: string): Record<string, string> {
   return { ...languages, 'x-default': path };
 }
 
-/** Canonical URL and hreflang of a page; the canonical keeps the language the URL asked for and drops every other parameter. */
+/** Canonical URL and hreflang of a page; the canonical keeps the language the URL asked for and drops every other parameter `path` lacks. */
 export async function pageAlternates(path: string): Promise<{ canonical: string; languages: Record<string, string> }> {
   const urlLocale = (await headers()).get(URL_LOCALE_HEADER);
   const isEnabled = getEnabledLocales().some((locale) => locale === urlLocale);
   return {
-    canonical: urlLocale && isEnabled ? localizedPath(path, urlLocale) : path,
+    // The shop's own language keeps its `?lang=` too: Telegram previews the canonical address, and the plain one
+    // follows the browser's language (English for Telegram's bot).
+    canonical: urlLocale && isEnabled ? withLangParam(path, urlLocale) : path,
     languages: languageAlternates(path),
   };
 }

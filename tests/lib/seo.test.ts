@@ -1,4 +1,7 @@
-import { breadcrumbJsonLd, eventJsonLd, listingJsonLd, listingMetaDescription, localizedPath, metaDescription, jsonLd } from '@/lib/seo';
+import { headers } from 'next/headers';
+import { breadcrumbJsonLd, eventJsonLd, listingJsonLd, listingMetaDescription, localizedPath, metaDescription, jsonLd, pageAlternates } from '@/lib/seo';
+import { URL_LOCALE_HEADER } from '@/lib/i18n-core';
+import { getShopLocale } from '@/lib/i18n-server';
 
 jest.mock('next/headers', () => ({ headers: jest.fn(), cookies: jest.fn() }));
 
@@ -44,6 +47,27 @@ describe('localizedPath', () => {
   it('adds the language after a query the path already has', () => {
     expect(localizedPath('/explore?tipo=busco', 'zz')).toBe('/explore?tipo=busco&lang=zz');
     expect(localizedPath('/explore', 'zz')).toBe('/explore?lang=zz');
+  });
+});
+
+describe('pageAlternates', () => {
+  it("keeps the language a link names in the canonical, the shop's own too", async () => {
+    const shopLocale = getShopLocale();
+    (headers as jest.Mock).mockResolvedValue(new Headers({ [URL_LOCALE_HEADER]: shopLocale }));
+    const { canonical, languages } = await pageAlternates('/product/bici');
+    expect(canonical).toBe(`/product/bici?lang=${shopLocale}`);
+    expect(languages[shopLocale]).toBe('/product/bici');
+  });
+
+  it('adds the language after a shared photo', async () => {
+    const shopLocale = getShopLocale();
+    (headers as jest.Mock).mockResolvedValue(new Headers({ [URL_LOCALE_HEADER]: shopLocale }));
+    expect((await pageAlternates('/product/bici?foto=b.jpg')).canonical).toBe(`/product/bici?foto=b.jpg&lang=${shopLocale}`);
+  });
+
+  it('is the plain address when the link names no language', async () => {
+    (headers as jest.Mock).mockResolvedValue(new Headers());
+    expect((await pageAlternates('/product/bici')).canonical).toBe('/product/bici');
   });
 });
 
