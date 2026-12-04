@@ -24,11 +24,13 @@ interface ShareButtonProps {
   photos?: string[];
   /** The link preview picture for each of `photos`. */
   previewPaths?: string[];
+  /** Each language's own picture among `photos` (e.g. a frase del día per language): choosing the language picks it. */
+  languagePictures?: Partial<Record<Locale, number>>;
   className?: string;
 }
 
 /** Shares the page through the phone's share sheet (WhatsApp, …), or copies its link where there is none (most desktops). */
-export default function ShareButton({ title, path, isLabeled, photos, previewPaths, className }: ShareButtonProps) {
+export default function ShareButton({ title, path, isLabeled, photos, previewPaths, languagePictures, className }: ShareButtonProps) {
   const { t, locale } = useI18n();
   const { toast } = useToast();
   const languages = useShopLanguages();
@@ -46,6 +48,13 @@ export default function ShareButton({ title, path, isLabeled, photos, previewPat
     setPicture(index);
     const preview = previewPaths?.[index];
     if (preview) new Image().src = preview;
+  };
+
+  // One way only: the language picks its picture, while choosing a picture leaves the language as it is.
+  const chooseLang = (language: Locale) => {
+    setLang(language);
+    const own = languagePictures?.[language];
+    if (own !== undefined && choosable.includes(own)) choosePicture(own);
   };
 
   // Every opening starts from what is on screen: the picture shown and the page's language.
@@ -122,7 +131,7 @@ export default function ShareButton({ title, path, isLabeled, photos, previewPat
             photo={choosable.indexOf(picture)}
             onPhotoChange={(index) => choosePicture(choosable[index])}
             lang={lang}
-            onLangChange={setLang}
+            onLangChange={chooseLang}
           />
           <Button type='button' size='lg' autoFocus onClick={shareChoice} className='h-12 w-full rounded-full text-base font-bold'>
             <Share2 className='size-5' /> {t('SHARE')}

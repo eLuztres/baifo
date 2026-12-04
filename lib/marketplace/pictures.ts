@@ -53,6 +53,17 @@ export function localizePictures(images: string[], stored: unknown, locale: Loca
   return visible.length > 0 ? visible : images;
 }
 
+/** Where in `images` each language's own picture is (as `localizePictures` falls back), so Share can pick it along
+    with the language. Pictures for every language are skipped; a listing without language pictures has none. */
+export function languagePictureIndexes(images: string[], stored: unknown, locales: Locale[], fallbacks: Locale[]): Partial<Record<Locale, number>> {
+  const languages = toPictureLanguages(stored);
+  const entries = locales.flatMap((locale) => {
+    const own = localizePictures(images, languages, locale, fallbacks).find((url) => languages[url] && canBeMain(url));
+    return own ? [[locale, images.indexOf(own)] as const] : [];
+  });
+  return Object.fromEntries(entries);
+}
+
 /** The picture languages without `url`'s. */
 const withoutLanguages = (languages: PictureLanguages, url: string): PictureLanguages => Object.fromEntries(Object.entries(languages).filter(([picture]) => picture !== url));
 

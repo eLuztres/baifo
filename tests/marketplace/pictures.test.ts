@@ -1,4 +1,4 @@
-import { addCreated, addUpload, canBeMain, isAiPicture, localizePictures, movePicture, photoBehind, pictureCounterpart, removePicture, setAiVersion, showInEveryLanguage, switchVersion, toPictureLanguages, togglePictureLanguage } from '@/lib/marketplace/pictures';
+import { addCreated, addUpload, canBeMain, isAiPicture, languagePictureIndexes, localizePictures, movePicture, photoBehind, pictureCounterpart, removePicture, setAiVersion, showInEveryLanguage, switchVersion, toPictureLanguages, togglePictureLanguage } from '@/lib/marketplace/pictures';
 
 const listing = { rawImages: ['raw-0', 'raw-1', 'raw-2'], aiImages: ['ai-0', '', 'ai-2'] };
 
@@ -161,5 +161,19 @@ describe('localizePictures', () => {
   it('keeps every picture without languages, and never shows none at all', () => {
     expect(shown({}, 'de')).toEqual([PHOTO, 'es-flyer', 'en-flyer', 'fr-flyer']);
     expect(localizePictures(['de-flyer'], { 'de-flyer': ['de'] }, 'en', ['es'])).toEqual(['de-flyer']);
+  });
+});
+
+describe('languagePictureIndexes', () => {
+  const ORDER = ['es', 'en', 'it', 'de', 'fr'] as const;
+  const images = ['photo', 'es-flyer', 'en-flyer', 'fr-flyer'];
+  const flyers = { 'es-flyer': ['es'], 'en-flyer': ['en'], 'fr-flyer': ['fr'] };
+
+  it("points each language to its own picture, past the ones for every language, else to its fallback's", () => {
+    expect(languagePictureIndexes(images, flyers, [...ORDER], [...ORDER])).toEqual({ es: 1, en: 2, it: 1, de: 1, fr: 3 });
+  });
+
+  it('has none for a listing without pictures for some languages', () => {
+    expect(languagePictureIndexes(images, {}, [...ORDER], [...ORDER])).toEqual({});
   });
 });

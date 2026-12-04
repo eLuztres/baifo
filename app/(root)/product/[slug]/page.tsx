@@ -32,7 +32,7 @@ import {
 import { getSession } from '@/lib/auth-guard';
 import { absoluteUrl, BRAND } from '@/lib/brand';
 import { ANY_CONDITION, APP_NAME, conditionKey, RESERVATION_HOURS, SERVER_URL, SHOWCASE_MODE, SHOWS_PRICES } from '@/lib/constants';
-import { getLocale, getPictureFallbackLocales, getT } from '@/lib/i18n-server';
+import { getEnabledLocales, getLocale, getPictureFallbackLocales, getT } from '@/lib/i18n-server';
 import { withLang } from '@/lib/i18n-core';
 import { sellerIdentity } from '@/lib/marketplace/seller';
 import { getVisitorPlaceIds } from '@/lib/places';
@@ -52,7 +52,7 @@ import { cn } from '@/lib/utils';
 import styles from './product-view.module.css';
 import { coverPicture } from '@/lib/video';
 import { listingPreviewPath } from '@/lib/share-preview';
-import { localizePictures, toPictureLanguages } from '@/lib/marketplace/pictures';
+import { languagePictureIndexes, localizePictures, toPictureLanguages } from '@/lib/marketplace/pictures';
 
 
 // generateMetadata and the page need the same row: one query per request. An admin also sees a listing that isn't
@@ -190,6 +190,7 @@ const ProductDetailsPage = async (props: ProductPageProps) => {
   // Share offers every picture, whatever the language.
   const previewPaths =
     !isAdminPreviewSlug(slug) && coverPicture(product.images) ? product.allImages.map((_, index) => listingPreviewPath(slug, product.allImages, index)) : undefined;
+  const languagePictures = languagePictureIndexes(product.allImages, product.pictureLanguages, getEnabledLocales(), getPictureFallbackLocales());
   const price = SHOWS_PRICES ? product.price?.toString() : undefined;
   const pageSchema =
     isEvent && product.startsAt
@@ -262,7 +263,7 @@ const ProductDetailsPage = async (props: ProductPageProps) => {
               <h1 className='line-clamp-2 text-xl leading-tight sm:line-clamp-none sm:text-3xl'>{name}</h1>
               <div className='-mr-2 -mt-1 flex shrink-0'>
                 <AdminEditButton productId={product.id} submissionId={product.submission?.id} partnerId={product.submission?.partnerId} />
-                <ShareButton title={name} photos={product.allImages} previewPaths={previewPaths} className={cn(phoneOnlyOnBig)} />
+                <ShareButton title={name} photos={product.allImages} previewPaths={previewPaths} languagePictures={languagePictures} className={cn(phoneOnlyOnBig)} />
                 {!isAdminPreviewSlug(slug) && <PrintButton slug={slug} label={t('PRINT')} photos={printableMedia(product.allImages)} />}
               </div>
             </div>
@@ -374,7 +375,7 @@ const ProductDetailsPage = async (props: ProductPageProps) => {
                       className='w-full'
                     />
                   )}
-                  <ShareButton title={name} photos={product.allImages} previewPaths={previewPaths} className='size-12 border border-border bg-card text-foreground sm:hidden [&_svg]:size-5' />
+                  <ShareButton title={name} photos={product.allImages} previewPaths={previewPaths} languagePictures={languagePictures} className='size-12 border border-border bg-card text-foreground sm:hidden [&_svg]:size-5' />
                 </div>
               </>
             ) : (
