@@ -1,0 +1,51 @@
+name: Daily sea post
+
+# Just after midnight in the Canaries (UTC in winter, UTC+1 in summer): today's sea post goes online, yesterday's is deleted.
+on:
+  schedule:
+    - cron: '5 23 * * *'
+    - cron: '5 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-sea
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Only once the day has started there
+        id: when
+        run: echo "go=$([ "${{ github.event_name }}" = workflow_dispatch ] || [ "$(TZ=Atlantic/Canary date +%H)" -lt 6 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.when.outputs.go == 'true'
+        uses: actions/checkout@v4
+      - if: steps.when.outputs.go == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.when.outputs.go == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: steps.when.outputs.go == 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-liberation
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          pip install -q -r scripts/daily-sea/requirements.txt
+      - if: steps.when.outputs.go == 'true'
+        name: Make and publish today's sea post
+        run: |
+          python scripts/daily-sea/sea_data.py > "$RUNNER_TEMP/sea.json"
+          node scripts/daily-sea/make.mjs --sea "$RUNNER_TEMP/sea.json" --out "$RUNNER_TEMP/sea" --publish
+        env:
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUSMARINE_SERVICE_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUSMARINE_SERVICE_PASSWORD }}
+          UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
+          DAILY_SEA_SECRET: ${{ secrets.DAILY_SEA_SECRET }}
+          DAILY_SEA_SITE: ${{ vars.DAILY_SEA_SITE }}

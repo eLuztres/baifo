@@ -52,4 +52,7 @@ export const productUrl = (slug: string) => `${SERVER_URL}/product/${slug}`;
 /** The seller of listings the admin makes without a seller's WhatsApp (no phone, so never messaged). */
 export const HOUSE_SELLER = 'baifo';
 
+/** The selección ("Solo aquí") the nightly sea post goes into; it holds only that one listing, yesterday's is deleted. */
+export const DAILY_SEA_SELECTION = env('DAILY_SEA_SELECTION') ?? 'el-mar-de-hoy';
+
 export const isAdminNumber = (waId: string) => Boolean(ADMIN_WHATSAPP_NUMBER) && waId === ADMIN_WHATSAPP_NUMBER;

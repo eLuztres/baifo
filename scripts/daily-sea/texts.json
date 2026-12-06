@@ -1,0 +1,422 @@
+{
+  "es": {
+    "dateLocale": "es-ES",
+    "title": "Las olas",
+    "size": "Tamaño",
+    "direction": "Dirección",
+    "strength": "Fuerza del mar",
+    "period": "Periodo",
+    "tide": "Marea",
+    "tideHint": "altura sobre el nivel medio del mar",
+    "levels": [
+      "tranquila",
+      "moderada",
+      "fuerte",
+      "muy fuerte"
+    ],
+    "periods": [
+      "revuelto",
+      "regular",
+      "bueno"
+    ],
+    "periodScale": [
+      "corto",
+      "medio",
+      "largo"
+    ],
+    "seconds": "segundos",
+    "points": [
+      "N",
+      "NNE",
+      "NE",
+      "ENE",
+      "E",
+      "ESE",
+      "SE",
+      "SSE",
+      "S",
+      "SSO",
+      "SO",
+      "OSO",
+      "O",
+      "ONO",
+      "NO",
+      "NNO"
+    ],
+    "from": [
+      "del norte",
+      "del noreste",
+      "del este",
+      "del sureste",
+      "del sur",
+      "del suroeste",
+      "del oeste",
+      "del noroeste"
+    ],
+    "high": "alta",
+    "low": "baja",
+    "phases": [
+      "Luna nueva",
+      "Creciente",
+      "Cuarto creciente",
+      "Gibosa creciente",
+      "Luna llena",
+      "Gibosa menguante",
+      "Cuarto menguante",
+      "Menguante"
+    ],
+    "mainPhases": [
+      "luna nueva",
+      "cuarto creciente",
+      "luna llena",
+      "cuarto menguante"
+    ],
+    "next": "próxima fase:",
+    "sheltered": "costa resguardada",
+    "exposed": "donde llegan las olas",
+    "time": "{h}.{m}",
+    "listingShort": "El mar de hoy",
+    "listingTitle": "El mar de hoy: olas de {height} m {from}",
+    "listingWaves": "Olas de {height} m {from}, fuerza {level} ({kj} kJ) y periodo {period} ({seconds} segundos).",
+    "listingTides": "Marea: {tides}.",
+    "listingTide": "{kind} a las {time} ({height})",
+    "listingMoon": "Luna: {phase} ({lit} %). Próxima fase: {next}, {when}.",
+    "listingData": "Datos: NOAA (olas) y Copernicus Marine (mareas)."
+  },
+  "en": {
+    "dateLocale": "en-GB",
+    "title": "The waves",
+    "size": "Size",
+    "direction": "Direction",
+    "strength": "Sea strength",
+    "period": "Period",
+    "tide": "Tide",
+    "tideHint": "height above mean sea level",
+    "levels": [
+      "calm",
+      "moderate",
+      "strong",
+      "very strong"
+    ],
+    "periods": [
+      "choppy",
+      "fair",
+      "good"
+    ],
+    "periodScale": [
+      "short",
+      "medium",
+      "long"
+    ],
+    "seconds": "seconds",
+    "points": [
+      "N",
+      "NNE",
+      "NE",
+      "ENE",
+      "E",
+      "ESE",
+      "SE",
+      "SSE",
+      "S",
+      "SSW",
+      "SW",
+      "WSW",
+      "W",
+      "WNW",
+      "NW",
+      "NNW"
+    ],
+    "from": [
+      "from the north",
+      "from the north-east",
+      "from the east",
+      "from the south-east",
+      "from the south",
+      "from the south-west",
+      "from the west",
+      "from the north-west"
+    ],
+    "high": "high",
+    "low": "low",
+    "phases": [
+      "New moon",
+      "Waxing crescent",
+      "First quarter",
+      "Waxing gibbous",
+      "Full moon",
+      "Waning gibbous",
+      "Last quarter",
+      "Waning crescent"
+    ],
+    "mainPhases": [
+      "new moon",
+      "first quarter",
+      "full moon",
+      "last quarter"
+    ],
+    "next": "next:",
+    "sheltered": "sheltered coast",
+    "exposed": "where the waves arrive",
+    "time": "{h}.{m}",
+    "listingShort": "Today's sea",
+    "listingTitle": "Today's sea: {height} m waves {from}",
+    "listingWaves": "{height} m waves {from}, {level} strength ({kj} kJ) and a {period} period ({seconds} seconds).",
+    "listingTides": "Tide: {tides}.",
+    "listingTide": "{kind} at {time} ({height})",
+    "listingMoon": "Moon: {phase} ({lit} %). Next {next}: {when}.",
+    "listingData": "Data: NOAA (waves) and Copernicus Marine (tides)."
+  },
+  "it": {
+    "dateLocale": "it-IT",
+    "title": "Le onde",
+    "size": "Altezza",
+    "direction": "Direzione",
+    "strength": "Forza del mare",
+    "period": "Periodo",
+    "tide": "Marea",
+    "tideHint": "altezza sul livello medio del mare",
+    "levels": [
+      "calma",
+      "moderata",
+      "forte",
+      "molto forte"
+    ],
+    "periods": [
+      "mosso",
+      "discreto",
+      "buono"
+    ],
+    "periodScale": [
+      "corto",
+      "medio",
+      "lungo"
+    ],
+    "seconds": "secondi",
+    "points": [
+      "N",
+      "NNE",
+      "NE",
+      "ENE",
+      "E",
+      "ESE",
+      "SE",
+      "SSE",
+      "S",
+      "SSO",
+      "SO",
+      "OSO",
+      "O",
+      "ONO",
+      "NO",
+      "NNO"
+    ],
+    "from": [
+      "da nord",
+      "da nord-est",
+      "da est",
+      "da sud-est",
+      "da sud",
+      "da sud-ovest",
+      "da ovest",
+      "da nord-ovest"
+    ],
+    "high": "alta",
+    "low": "bassa",
+    "phases": [
+      "Luna nuova",
+      "Luna crescente",
+      "Primo quarto",
+      "Gibbosa crescente",
+      "Luna piena",
+      "Gibbosa calante",
+      "Ultimo quarto",
+      "Luna calante"
+    ],
+    "mainPhases": [
+      "luna nuova",
+      "primo quarto",
+      "luna piena",
+      "ultimo quarto"
+    ],
+    "next": "prossima fase:",
+    "sheltered": "costa riparata",
+    "exposed": "dove arrivano le onde",
+    "time": "{h}.{m}",
+    "listingShort": "Il mare di oggi",
+    "listingTitle": "Il mare di oggi: onde di {height} m {from}",
+    "listingWaves": "Onde di {height} m {from}, forza {level} ({kj} kJ) e periodo {period} ({seconds} secondi).",
+    "listingTides": "Marea: {tides}.",
+    "listingTide": "{kind} alle {time} ({height})",
+    "listingMoon": "Luna: {phase} ({lit} %). Prossima fase: {next}, {when}.",
+    "listingData": "Dati: NOAA (onde) e Copernicus Marine (maree)."
+  },
+  "fr": {
+    "dateLocale": "fr-FR",
+    "title": "Les vagues",
+    "size": "Hauteur",
+    "direction": "Direction",
+    "strength": "Force de la mer",
+    "period": "Période",
+    "tide": "Marée",
+    "tideHint": "hauteur au-dessus du niveau moyen de la mer",
+    "levels": [
+      "calme",
+      "modérée",
+      "forte",
+      "très forte"
+    ],
+    "periods": [
+      "agitée",
+      "moyenne",
+      "bonne"
+    ],
+    "periodScale": [
+      "courte",
+      "moyenne",
+      "longue"
+    ],
+    "seconds": "secondes",
+    "points": [
+      "N",
+      "NNE",
+      "NE",
+      "ENE",
+      "E",
+      "ESE",
+      "SE",
+      "SSE",
+      "S",
+      "SSO",
+      "SO",
+      "OSO",
+      "O",
+      "ONO",
+      "NO",
+      "NNO"
+    ],
+    "from": [
+      "du nord",
+      "du nord-est",
+      "de l'est",
+      "du sud-est",
+      "du sud",
+      "du sud-ouest",
+      "de l'ouest",
+      "du nord-ouest"
+    ],
+    "high": "haute",
+    "low": "basse",
+    "phases": [
+      "Nouvelle lune",
+      "Premier croissant",
+      "Premier quartier",
+      "Gibbeuse croissante",
+      "Pleine lune",
+      "Gibbeuse décroissante",
+      "Dernier quartier",
+      "Dernier croissant"
+    ],
+    "mainPhases": [
+      "nouvelle lune",
+      "premier quartier",
+      "pleine lune",
+      "dernier quartier"
+    ],
+    "next": "prochaine phase :",
+    "sheltered": "côte abritée",
+    "exposed": "là où arrivent les vagues",
+    "time": "{h}h{m}",
+    "listingShort": "La mer du jour",
+    "listingTitle": "La mer du jour : vagues de {height} m {from}",
+    "listingWaves": "Vagues de {height} m {from}, force {level} ({kj} kJ), période : {period} ({seconds} secondes).",
+    "listingTides": "Marée : {tides}.",
+    "listingTide": "{kind} à {time} ({height})",
+    "listingMoon": "Lune : {phase} ({lit} %). Prochaine phase : {next}, {when}.",
+    "listingData": "Données : NOAA (vagues) et Copernicus Marine (marées)."
+  },
+  "de": {
+    "dateLocale": "de-DE",
+    "title": "Die Wellen",
+    "size": "Höhe",
+    "direction": "Richtung",
+    "strength": "Kraft des Meeres",
+    "period": "Periode",
+    "tide": "Gezeiten",
+    "tideHint": "Höhe über dem mittleren Meeresspiegel",
+    "levels": [
+      "ruhig",
+      "mäßig",
+      "stark",
+      "sehr stark"
+    ],
+    "periods": [
+      "unruhig",
+      "mittel",
+      "gut"
+    ],
+    "periodScale": [
+      "kurz",
+      "mittel",
+      "lang"
+    ],
+    "seconds": "Sekunden",
+    "points": [
+      "N",
+      "NNO",
+      "NO",
+      "ONO",
+      "O",
+      "OSO",
+      "SO",
+      "SSO",
+      "S",
+      "SSW",
+      "SW",
+      "WSW",
+      "W",
+      "WNW",
+      "NW",
+      "NNW"
+    ],
+    "from": [
+      "aus Nord",
+      "aus Nordost",
+      "aus Ost",
+      "aus Südost",
+      "aus Süd",
+      "aus Südwest",
+      "aus West",
+      "aus Nordwest"
+    ],
+    "high": "Flut",
+    "low": "Ebbe",
+    "phases": [
+      "Neumond",
+      "Zunehmende Sichel",
+      "Erstes Viertel",
+      "Zunehmender Mond",
+      "Vollmond",
+      "Abnehmender Mond",
+      "Letztes Viertel",
+      "Abnehmende Sichel"
+    ],
+    "mainPhases": [
+      "Neumond",
+      "erstes Viertel",
+      "Vollmond",
+      "letztes Viertel"
+    ],
+    "next": "nächste:",
+    "sheltered": "geschützte Küste",
+    "exposed": "wo die Wellen ankommen",
+    "time": "{h}.{m} Uhr",
+    "listingShort": "Das Meer heute",
+    "listingTitle": "Das Meer heute: {height} m Wellen {from}",
+    "listingWaves": "{height} m Wellen {from}, Kraft: {level} ({kj} kJ), Periode: {period} ({seconds} Sekunden).",
+    "listingTides": "Gezeiten: {tides}.",
+    "listingTide": "{kind} um {time} ({height})",
+    "listingMoon": "Mond: {phase} ({lit} %). Nächste Phase, {next}: {when}",
+    "listingData": "Daten: NOAA (Wellen) und Copernicus Marine (Gezeiten)."
+  }
+}

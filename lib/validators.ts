@@ -239,3 +239,18 @@ export const eventRepeatSchema = z
       .refine((changes) => Object.entries(changes).every(([key, change]) => !key.startsWith('+') || change?.slice(0, 10) === key.slice(1))),
   })
   .nullable();
+
+// Only files in the shop's UploadThing storage, so the server never stores an arbitrary address.
+const uploadedFileSchema = z.string().refine((value) => {
+  if (!URL.canParse(value)) return false;
+  const { protocol, hostname } = new URL(value);
+  return protocol === 'https:' && (hostname === 'utfs.io' || hostname.endsWith('.ufs.sh'));
+});
+const localeIdSchema = z.enum(LOCALES.map((option) => option.id) as [Locale, ...Locale[]]);
+
+/** The day's sea post the nightly job sends: its texts per language and one video (with its still) per language. */
+export const dailySeaSchema = z.object({
+  texts: z.record(localeIdSchema, z.object({ title: z.string().trim().min(1).max(120), short: z.string().trim().max(40), description: z.string().trim().min(1).max(2000) })),
+  media: z.array(z.object({ locale: localeIdSchema, video: uploadedFileSchema, still: uploadedFileSchema })).min(1).max(LOCALES.length),
+});
+export type DailySeaInput = z.infer<typeof dailySeaSchema>;

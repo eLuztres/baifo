@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<style>
+@font-face { font-family: Display; src: url(display.woff2); }
+* { box-sizing: border-box; margin: 0; }
+body { width: 1080px; height: 1440px; overflow: hidden; background: #F4EDE1; color: #1F2A2E; font-family: 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif; }
+svg#art { position: absolute; inset: 0; }
+.top { position: absolute; top: 52px; left: 72px; right: 72px; display: flex; justify-content: space-between; align-items: baseline;
+  font-size: 19px; letter-spacing: 6px; text-transform: uppercase; color: #7A6E5F; }
+.top b { font-family: Display, serif; font-weight: 400; letter-spacing: 1px; text-transform: none; font-size: 30px; color: #0A716D; }
+h1 { position: absolute; left: 0; right: 0; top: 92px; text-align: center; font-family: Display, serif; font-weight: 400; font-size: 104px; line-height: 1; letter-spacing: -1px; }
+.panel { position: absolute; left: 556px; right: 72px; top: 712px; }
+.row { margin-bottom: 26px; }
+.label { font-size: 15px; letter-spacing: 5px; text-transform: uppercase; color: #7A6E5F; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; }
+.pair > div + div { border-left: 1px solid rgba(31,42,46,.16); padding-left: 26px; }
+.value { font-family: Display, serif; font-size: 52px; line-height: 1.12; white-space: nowrap; display: flex; align-items: center; gap: 12px; }
+.value.small { font-size: 38px; }
+.value small { font-size: 28px; margin-left: -4px; }
+.value em { font-style: normal; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 20px; color: #5E5A52; margin-left: 4px; }
+.tide { position: absolute; left: 72px; right: 72px; top: 1124px; }
+.hint { font-size: 14px; letter-spacing: 0; text-transform: none; margin-left: 10px; }
+.note { font-size: 18px; color: #5E5A52; margin-top: 2px; }
+.caption { position: absolute; left: 72px; width: 448px; top: 1084px; text-align: center; font-size: 17px; color: #5E5A52; }
+.caption i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin: 0 6px 0 14px; vertical-align: -1px; }
+</style></head>
+<body>
+<svg id="art" width="1080" height="1440" viewBox="0 0 1080 1440"></svg>
+<div class="top"><b>baifo.es</b><span id="date"></span></div>
+<h1 data-t="title"></h1>
+<div class="panel">
+  <div class="row pair">
+    <div><div class="label" data-t="size"></div><div class="value" id="size"></div></div>
+    <div><div class="label" data-t="direction"></div><div class="value" id="dir"></div></div>
+  </div>
+  <div class="row"><div class="label" data-t="strength"></div><div class="value" id="strength"></div><svg id="strengthScale" width="452" height="52"></svg></div>
+  <div class="row"><div class="label" data-t="period"></div><div class="value" id="period"></div><svg id="periodScale" width="452" height="52"></svg></div>
+</div>
+<div class="caption" id="caption"></div>
+<div class="tide"><div class="label"><span data-t="tide"></span> <span class="hint" data-t="tideHint"></span></div></div>
+<script>
+const DATA = __DATA__;
+const ISLAND = '__ISLAND__';
+// The words of the poster's language (texts.json).
+const WORDS = DATA.t;
+document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = WORDS[el.dataset.t]; });
+const NS = 'http://www.w3.org/2000/svg';
+const art = document.getElementById('art');
+const add = (parent, tag, attrs = {}) => { const el = document.createElementNS(NS, tag); for (const key in attrs) el.setAttribute(key, attrs[key]); parent.appendChild(el); return el; };
+const defs = add(art, 'defs');
+const FOAM = '#FFF8EA', INK = '#1F2A2E', MUTED = '#7A6E5F';
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// ── Today's sea in numbers and words ───────────────────────────────────────────────
+// Energy per metre of crest over one wavelength (kJ), as surf forecasts give it: ρ g² H² T² / 16π.
+const energy = 1025 * 9.81 ** 2 * DATA.height ** 2 * DATA.period ** 2 / (16 * Math.PI) / 1000;
+const LEVELS = WORDS.levels;
+const BOUNDS = [50, 200, 1000, 3000, 10000];
+const level = BOUNDS.slice(1, 4).filter((b) => energy >= b).length;
+// Where the energy sits on the scale, 0–1: the four levels get equal room, log inside each.
+const strength = Math.min(1, Math.max(0, (level + Math.log(Math.max(energy, BOUNDS[0]) / BOUNDS[level]) / Math.log(BOUNDS[level + 1] / BOUNDS[level])) / 4));
+const RAMP = [[0, [93, 187, 99]], [0.375, [242, 201, 76]], [0.625, [242, 153, 74]], [1, [229, 72, 77]]];
+const rampColor = (v) => {
+  for (let i = 0; i < RAMP.length - 1; i++) {
+    const [a, ca] = RAMP[i], [b, cb] = RAMP[i + 1];
+    if (v <= b) { const t = (v - a) / (b - a); return `rgb(${ca.map((c, j) => Math.round(c + (cb[j] - c) * t)).join(',')})`; }
+  }
+  return 'rgb(229,72,77)';
+};
+const point = WORDS.points[Math.round(DATA.dir / 22.5) % 16];
+const periodZone = DATA.period >= 12 ? 2 : DATA.period >= 8 ? 1 : 0;
+const decimal = (n) => new Intl.NumberFormat(DATA.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
+const capital = (word) => `${word[0].toUpperCase()}${word.slice(1)}`;
+// What make.mjs needs from the poster: the sea video of this strength and the listing's words.
+window.sea = { level, kj: Math.round(energy / 10) * 10, periodZone };
+
+document.getElementById('date').textContent = DATA.date;
+document.getElementById('size').innerHTML = `${decimal(DATA.height)}<small>m</small>`;
+document.getElementById('dir').innerHTML = `<svg width="48" height="48" viewBox="-30 -30 60 60" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle r="27" stroke="${INK}" stroke-opacity=".28" stroke-width="1.5"/><g transform="rotate(${DATA.dir})" stroke="${INK}" stroke-width="3.4"><path d="M0 -17V17M-8 9 0 17 8 9"/></g></svg>${point}`;
+document.getElementById('strength').innerHTML = `${capital(LEVELS[level])}<em>${Math.round(energy / 10) * 10} kJ</em>`;
+document.getElementById('period').innerHTML = `${capital(WORDS.periods[periodZone])}<em>${Math.round(DATA.period)} ${WORDS.seconds}</em>`;
+
+const scaleMark = (s, x, y) => add(s, 'circle', { cx: x, cy: y, r: 10, fill: FOAM, stroke: INK, 'stroke-width': 3 });
+const scaleWord = (s, x, word) => { const t = add(s, 'text', { x, y: 48, 'text-anchor': 'middle', 'font-size': 15, fill: MUTED }); t.textContent = word; };
+{ // Strength: green to red, today's mark.
+  const s = document.getElementById('strengthScale'), w = 452;
+  const g = add(add(s, 'defs'), 'linearGradient', { id: 'ramp' });
+  RAMP.forEach(([offset, c]) => add(g, 'stop', { offset, 'stop-color': `rgb(${c.join(',')})` }));
+  add(s, 'rect', { x: 0, y: 16, width: w, height: 11, rx: 5.5, fill: 'url(#ramp)' });
+  scaleMark(s, 6 + strength * (w - 12), 21.5);
+  LEVELS.forEach((word, i) => scaleWord(s, (i + 0.5) * w / 4, word));
+}
+{ // Period: short, medium, long; long is the good one.
+  const s = document.getElementById('periodScale'), w = 452, part = (w - 12) / 3;
+  ['#D9A48F', '#E8C46A', '#2E9E7A'].forEach((color, i) => add(s, 'rect', { x: i * (part + 6), y: 16, width: part, height: 11, rx: 5.5, fill: color }));
+  const edges = [4, 8, 12, 20], T = Math.min(20, Math.max(4, DATA.period)), zone = Math.min(2, edges.filter((e) => T >= e).length - 1);
+  scaleMark(s, zone * (part + 6) + Math.max(8, Math.min(part - 8, (T - edges[zone]) / (edges[zone + 1] - edges[zone]) * part)), 21.5);
+  WORDS.periodScale.forEach((word, i) => scaleWord(s, i * (part + 6) + part / 2, word));
+}
+{ // Tide: the day as a strip of sea (night a little darker), each high and low with its time and how high the water stands.
+  const T = { x0: 72, x1: 1008, top: 1156, sand: 1386, base: 1410 };
+  const ex = DATA.tides, today = ex.filter((e) => e.h >= 0 && e.h < 24);
+  const scale = 46 / Math.max(1, ...today.map((e) => Math.abs(e.lv))), mid = 1268;
+  const xOfH = (h) => T.x0 + (T.x1 - T.x0) * h / 24, yOfLv = (lv) => mid - lv * scale;
+  const lv = (h) => { for (let i = 0; i < ex.length - 1; i++) { const a = ex[i], b = ex[i + 1]; if (h >= a.h && h <= b.h) return a.lv + (b.lv - a.lv) * (1 - Math.cos(Math.PI * (h - a.h) / (b.h - a.h))) / 2; } return 0; };
+  const surface = (dy) => { let d = ''; for (let h = 0; h <= 24.001; h += 0.1) d += `${h ? 'L' : 'M'}${xOfH(h).toFixed(1)} ${(yOfLv(lv(h)) + dy).toFixed(1)}`; return d; };
+  add(add(defs, 'clipPath', { id: 'tideClip' }), 'rect', { x: T.x0, y: T.top, width: T.x1 - T.x0, height: T.base - T.top, rx: 24 });
+  const strip = add(art, 'g', { 'clip-path': 'url(#tideClip)' });
+  const sky = add(defs, 'linearGradient', { id: 'tideSky', gradientUnits: 'userSpaceOnUse', x1: T.x0, x2: T.x1, y1: 0, y2: 0 });
+  const NIGHT = ['#3A3466', 0.14], DAY = ['#F3D49C', 0.4];
+  [[0, NIGHT], [DATA.sun.rise - 0.6, NIGHT], [DATA.sun.rise + 0.6, DAY], [DATA.sun.set - 0.6, DAY], [DATA.sun.set + 0.6, NIGHT], [24, NIGHT]]
+    .forEach(([h, [color, o]]) => add(sky, 'stop', { offset: h / 24, 'stop-color': color, 'stop-opacity': o }));
+  add(strip, 'rect', { x: T.x0, y: T.top, width: T.x1 - T.x0, height: T.base - T.top, fill: 'url(#tideSky)' });
+  const water = add(defs, 'linearGradient', { id: 'tideWater', gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: mid - 46, y2: T.base });
+  [[0, '#86CDBF'], [0.4, '#2C928A'], [1, '#0F5C5B']].forEach(([offset, color]) => add(water, 'stop', { offset, 'stop-color': color }));
+  add(strip, 'path', { d: `${surface(0)}L${T.x1} ${T.base}L${T.x0} ${T.base}Z`, fill: 'url(#tideWater)' });
+  [16, 36, 62].forEach((dy, i) => add(strip, 'path', { d: surface(dy), fill: 'none', stroke: '#FFF6E2', 'stroke-width': 1.5, opacity: 0.3 - i * 0.08 }));
+  add(strip, 'path', { d: surface(0), fill: 'none', stroke: '#FFF6E2', 'stroke-width': 3.2 });
+  let sand = `M${T.x0} ${T.base}`;
+  for (let x = T.x0; x <= T.x1 + 6; x += 6) sand += `L${x} ${(T.sand + 3 * Math.sin(x / 37) + 1.6 * Math.sin(x / 11)).toFixed(1)}`;
+  add(strip, 'path', { d: `${sand}L${T.x1} ${T.base}Z`, fill: '#E6CFA3' });
+  [6, 12, 18].forEach((h) => { const t = add(strip, 'text', { x: xOfH(h), y: T.base - 6, 'text-anchor': 'middle', 'font-size': 13, fill: '#8A7354' }); t.textContent = h; });
+  const metres = (v) => `${v < 0 ? '−' : ''}${decimal(Math.abs(v))} m`;
+  window.sea.tides = [];
+  today.forEach((e) => {
+    const i = ex.indexOf(e), isHigh = e.lv > (ex[i + 1] || ex[i - 1]).lv;
+    window.sea.tides.push({ isHigh, time: e.time, lv: e.lv });
+    const x = xOfH(e.h), y = yOfLv(e.lv), lx = Math.min(Math.max(x, T.x0 + 58), T.x1 - 58);
+    add(art, 'circle', { cx: x, cy: y, r: 7, fill: '#FFF6E2', stroke: isHigh ? '#0A716D' : '#E2725B', 'stroke-width': 3.5 });
+    // Real clock time, hour big and minutes raised: no colon.
+    const [hour, minutes] = e.time.split(':');
+    const ink = isHigh ? '#1F2A2E' : '#FFF6E2';
+    const time = add(art, 'text', { x: lx, y: isHigh ? y - 16 : y + 44, 'text-anchor': 'middle', fill: ink, 'font-family': 'Display, serif', 'font-size': 36 });
+    time.innerHTML = `${hour}<tspan font-size="20" dy="-14">${minutes}</tspan>`;
+    const height = add(art, 'text', { x: lx, y: isHigh ? y - 50 : y + 68, 'text-anchor': 'middle', 'font-size': 18, fill: isHigh ? '#0A716D' : '#FFF6E2' });
+    height.innerHTML = `<tspan font-style="italic" opacity="0.8">${isHigh ? WORDS.high : WORDS.low}</tspan>  <tspan font-weight="700">${metres(e.lv)}</tspan>`;
+  });
+}
+
+// A moon lit by a fraction (0 new … 1 full); waning moons are lit on the left.
+const drawMoon = (parent, cx, cy, r, lit, waxing, litColor, darkColor, rim) => {
+  add(parent, 'circle', { cx, cy, r, fill: darkColor, stroke: rim, 'stroke-width': 1.2 });
+  const side = waxing ? 1 : 0, rx = r * Math.abs(1 - 2 * lit), top = `${cx} ${cy - r}`, bottom = `${cx} ${cy + r}`;
+  if (lit > 0.01) add(parent, 'path', { fill: litColor, d: `M${top} A${r} ${r} 0 0 ${side} ${bottom} A${rx} ${r} 0 0 ${lit < 0.5 ? 1 - side : side} ${top}Z` });
+};
+// ── The scene: twilight over the island, swell rolling in to break on the sand ────────────
+const LOOKS = [
+  { sky: ['#3D3A6B', '#7D6A9A', '#E9A98A', '#F8D9B0'], stars: 1, hills: ['#B88A8A', '#8E6470'], light: '#9ADBCD', dark: '#1F7F7C', haze: '#E9CBB4', clouds: 1, breakAt: 0.86 },
+  { sky: ['#2F2B55', '#6E5A87', '#E59A80', '#F5CBA7'], stars: 1, hills: ['#A97F86', '#7F5A68'], light: '#8AD2C4', dark: '#0F5E5D', haze: '#DDB9A6', clouds: 2, breakAt: 0.8 },
+  { sky: ['#2B2A44', '#5E4E70', '#C98585', '#EBBFA6'], stars: 0.6, hills: ['#97767E', '#6E5260'], light: '#6AB0A8', dark: '#0C4F50', haze: '#CDA9A2', clouds: 3, breakAt: 0.72 },
+  { sky: ['#24242F', '#4A4558', '#8E7F8C', '#C8B8B4'], stars: 0.25, hills: ['#7F6F78', '#5C4E58'], light: '#5E9A98', dark: '#0A3D42', haze: '#AD9FA1', clouds: 4, breakAt: 0.64 },
+];
+const look = LOOKS[level];
+const WIN = { x0: 72, x1: 1008, top: 220, bottom: 676, ry: 150 };
+const RX = (WIN.x1 - WIN.x0) / 2;
+const windowPath = `M${WIN.x0} ${WIN.bottom}V${WIN.top + WIN.ry}A${RX} ${WIN.ry} 0 0 1 ${WIN.x1} ${WIN.top + WIN.ry}V${WIN.bottom}Z`;
+const MODE = DATA.mode || 'poster';
+const SCENE_TOP = MODE === 'scene' ? 150 : WIN.top;
+add(add(defs, 'clipPath', { id: 'window' }), 'path', { d: MODE === 'scene' ? `M${WIN.x0} ${SCENE_TOP}H${WIN.x1}V${WIN.bottom}H${WIN.x0}Z` : windowPath });
+const scene = add(art, 'g', { 'clip-path': 'url(#window)' });
+const HORIZON = 466, SHORE = 604;
+
+const sky = add(defs, 'linearGradient', { id: 'sky', gradientUnits: 'userSpaceOnUse', x1: 0, y1: WIN.top, x2: 0, y2: HORIZON });
+look.sky.forEach((color, i) => add(sky, 'stop', { offset: [0, 0.38, 0.8, 1][i], 'stop-color': color }));
+add(scene, 'rect', { x: WIN.x0, y: SCENE_TOP, width: RX * 2, height: HORIZON - SCENE_TOP + 4, fill: 'url(#sky)' });
+
+// Stars, thinning toward the warm horizon; they twinkle a whole number of times per loop, so the video has no seam.
+const starGroup = add(scene, 'g', { fill: '#FFF6E6' });
+const stars = [];
+let seed = 7;
+const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < 150; i++) {
+  const x = WIN.x0 + random() * RX * 2, y = SCENE_TOP + random() * (HORIZON - SCENE_TOP) * 0.62;
+  stars.push({ x, y, r: 0.7 + random() ** 3 * 2, base: (1 - (y - WIN.top) / ((HORIZON - WIN.top) * 0.62)) * look.stars, beat: 1 + Math.floor(random() * 3), shift: random() });
+}
+const sparkle = (x, y, size) => `M${x} ${y - size}Q${x} ${y} ${x + size} ${y}Q${x} ${y} ${x} ${y + size}Q${x} ${y} ${x - size} ${y}Q${x} ${y} ${x} ${y - size}Z`;
+const drawStars = (phase) => {
+  starGroup.replaceChildren();
+  stars.forEach((star, i) => {
+    const twinkle = 0.6 + 0.4 * Math.sin(2 * Math.PI * (star.beat * phase + star.shift));
+    if (star.r > 2 && i % 2) add(starGroup, 'path', { d: sparkle(star.x, star.y, star.r * 3.2), opacity: star.base * twinkle });
+    else add(starGroup, 'circle', { cx: star.x, cy: star.y, r: star.r, opacity: star.base * twinkle });
+  });
+};
+
+// The moon: tonight's phase, the dark part faintly lit by the Earth, a soft halo.
+const moon = { x: 724, y: 282, r: 36 };
+const halo = add(defs, 'radialGradient', { id: 'halo' });
+add(halo, 'stop', { offset: '0', 'stop-color': '#FFF1D6', 'stop-opacity': level === 3 ? 0.35 : 0.55 });
+add(halo, 'stop', { offset: '1', 'stop-color': '#FFF1D6', 'stop-opacity': 0 });
+add(scene, 'circle', { cx: moon.x, cy: moon.y, r: moon.r * 3, fill: 'url(#halo)' });
+const moonGroup = add(scene, 'g');
+// Over a video, an opaque disc hides the moon the video itself shows.
+if (MODE === 'overlay') add(moonGroup, 'circle', { cx: moon.x, cy: moon.y, r: moon.r + 2, fill: '#2B2648' });
+drawMoon(moonGroup, moon.x, moon.y, moon.r, DATA.moon.lit, DATA.moon.waxing, '#FFF4DC', 'rgba(70,62,100,.85)', 'rgba(255,244,220,.45)');
+const plateGroup = add(moonGroup, 'g');
+// Under the moon, on a soft dark plate so it reads at a glance: tonight's phase and how much is lit, then the next main phase.
+const tonight = Math.round(DATA.moon.age / 29.53 * 8) % 8;
+window.sea.tonight = tonight;
+const plate = { h: 84, y: moon.y + moon.r + 10 };
+const plateRect = add(plateGroup, 'rect', { y: plate.y, height: plate.h, rx: 20, fill: '#211C3A', opacity: 0.62 });
+const moonInfo = add(plateGroup, 'g', { fill: '#FFF6E2', 'text-anchor': 'middle' });
+const moonName = add(moonInfo, 'text', { x: moon.x, y: plate.y + 36, 'font-family': 'Display, serif', 'font-size': 32 });
+moonName.innerHTML = `${WORDS.phases[tonight]} <tspan font-family="Helvetica Neue, Arial, sans-serif" font-size="21" font-weight="600">${Math.round(DATA.moon.lit * 100)} %</tspan>`;
+const next = DATA.moon.next;
+const nextText = add(moonInfo, 'text', { x: moon.x + 12, y: plate.y + 68, 'font-size': 19 });
+nextText.innerHTML = `${WORDS.next} <tspan font-weight="700">${WORDS.mainPhases[next.phase]}</tspan>, ${next.when}`;
+const nextWidth = nextText.getComputedTextLength();
+const plateWidth = Math.max(330, moonName.getComputedTextLength() + 50, nextWidth + 70);
+plateRect.setAttribute('x', moon.x - plateWidth / 2);
+plateRect.setAttribute('width', plateWidth);
+drawMoon(moonInfo, moon.x + 12 - nextWidth / 2 - 16, plate.y + 62, 8, next.lit, next.waxing, '#FFF6E2', '#4A4466', 'rgba(255,246,226,.7)');
+
+// Thin clouds on a calm evening, heavy painted bands in a storm.
+const soft = add(defs, 'filter', { id: 'soft', x: '-20%', y: '-50%', width: '140%', height: '200%' });
+add(soft, 'feGaussianBlur', { stdDeviation: 3.5 });
+['M150 380 q90 -14 190 -2 q60 8 120 -2', 'M450 286 q60 -8 130 0', 'M110 330 q120 -20 260 -5 q80 9 170 -4', 'M380 425 q110 -14 240 -2 q50 6 110 -2'].slice(0, look.clouds)
+  .forEach((d, i) => add(scene, 'path', { d, filter: level === 3 ? 'url(#soft)' : 'none', fill: 'none', stroke: level === 3 ? '#5F5A6C' : '#F7D7C2', 'stroke-width': level === 3 ? 16 : 2.6, 'stroke-linecap': 'round', opacity: level === 3 ? 0.6 : 0.75 - i * 0.12 }));
+
+// The island's round hills on the horizon, dusky in the evening light.
+const bump = (x, at, height, width) => height * Math.exp(-(((x - at) / width) ** 2));
+const hills = (fn, color) => {
+  let d = `M${WIN.x0} ${HORIZON + 2}`;
+  for (let x = WIN.x0; x <= WIN.x1; x += 4) d += `L${x} ${(HORIZON - fn(x)).toFixed(1)}`;
+  add(scene, 'path', { d: `${d}L${WIN.x1} ${HORIZON + 2}Z`, fill: color });
+};
+hills((x) => bump(x, 210, 30, 120) + bump(x, 380, 20, 90) + bump(x, 930, 24, 140) + bump(x, 640, 12, 80), look.hills[0]);
+hills((x) => bump(x, 900, 40, 95) + bump(x, 735, 24, 70) + bump(x, 140, 16, 70) + bump(x, 1000, 28, 60), look.hills[1]);
+
+// The sea. Each wave starts as a line on the horizon and rolls toward the beach, growing; it breaks where the bottom
+// rises (a little earlier on one side, so it peels along), turns to foam and washes up the sand. Its look depends only
+// on how far it has come, so one loop of the video joins the next without a seam.
+const seaBack = add(defs, 'linearGradient', { id: 'seaBack', gradientUnits: 'userSpaceOnUse', x1: 0, y1: HORIZON, x2: 0, y2: SHORE });
+[[0, look.haze], [0.25, look.light], [1, look.dark]].forEach(([offset, color]) => add(seaBack, 'stop', { offset, 'stop-color': color }));
+add(scene, 'rect', { x: WIN.x0, y: HORIZON, width: RX * 2, height: SHORE - HORIZON + 30, fill: 'url(#seaBack)' });
+const sea = add(scene, 'g');
+const WAVES = 7, REACH = 1.16; // waves in view; how far past the shoreline the last foam runs
+const frontAmp = 16 + 24 * DATA.height ** 0.8;
+const yOfZ = (z) => HORIZON + 3 + (SHORE - HORIZON - 3) * Math.min(1, z) ** 1.75;
+const breakAt = (x) => look.breakAt + 0.06 * Math.sin(x / 230 + 1.1) + 0.025 * Math.sin(x / 83);
+const mixHex = (a, b, t) => {
+  const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+  return `rgb(${pa.map((c, i) => Math.round(c + (pb[i] - c) * t)).join(',')})`;
+};
+// The shoreline wanders a little; the sand covers everything below it.
+const shoreAt = (x) => SHORE + 4 * Math.sin(x / 120) + 2.5 * Math.sin(x / 47 + 1);
+const drawSea = (phase) => {
+  sea.replaceChildren();
+  [...sea.ownerSVGElement.querySelectorAll('.waveFace')].forEach((g) => g.remove());
+  const zs = [];
+  for (let k = 0; k < WAVES; k++) zs.push(((k + 2 * phase) % WAVES) / WAVES * REACH);
+  zs.sort((a, b) => a - b);
+  const swashes = [];
+  zs.forEach((z, k) => {
+    if (z > 1) { swashes.push(z); return; }
+    const grow = 0.05 + 0.95 * z ** 1.3;
+    const pts = [], foam = [];
+    for (let x = WIN.x0 - 10; x <= WIN.x1 + 10; x += 3) {
+      const broken = smooth(breakAt(x), breakAt(x) + 0.07, z);
+      const height = frontAmp * grow * (1 + 0.22 * Math.sin(x / 170 + z * 3) + 0.08 * Math.sin(x / 61 + z * 7)) * (1 - 0.75 * smooth(breakAt(x) + 0.03, breakAt(x) + 0.16, z));
+      const y = yOfZ(z) - height;
+      pts.push([x, y, height]); foam.push(broken);
+    }
+    const id = `face${k}`, top = Math.min(...pts.map((p) => p[1])), faceDepth = frontAmp * grow * 1.15 + 6;
+    const g = add(add(defs, 'linearGradient', { id, class: 'waveFace', gradientUnits: 'userSpaceOnUse', x1: 0, y1: top, x2: 0, y2: top + faceDepth }), 'stop', { offset: 0, 'stop-color': mixHex(look.haze, look.light, Math.min(1, z * 2.2)) });
+    add(g.parentNode, 'stop', { offset: 1, 'stop-color': mixHex(look.haze, look.dark, Math.min(1, z * 1.6)) });
+    const crestPath = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y.toFixed(1)}`).join('');
+    add(sea, 'path', { d: `${crestPath}L${WIN.x1 + 10} ${SHORE + 40}L${WIN.x0 - 10} ${SHORE + 40}Z`, fill: `url(#${id})` });
+    // A fine highlight along the unbroken crest.
+    add(sea, 'path', { d: crestPath, fill: 'none', stroke: FOAM, 'stroke-width': 0.5 + z * 1.4, opacity: 0.25 + z * 0.35 });
+    // Where it has broken: white water over the lip and down the face, a softer veil below it, a few bubbles and spray.
+    const lace = (x, k2) => (0.62 + 0.38 * Math.sqrt(Math.abs(Math.sin(x * Math.PI / (30 + k2 * 26) + z * 9 + k2)))) * (0.85 + 0.15 * Math.sin(x / 140 + z * 4 + k2));
+    const band = (depthOf) => {
+      let down = '';
+      for (let i = pts.length - 1; i >= 0; i--) down += `L${pts[i][0]} ${(pts[i][1] + depthOf(i)).toFixed(1)}`;
+      return `${crestPath}${down}Z`;
+    };
+    const anyFoam = foam.some((f) => f > 0.02);
+    if (anyFoam) {
+      add(sea, 'path', { d: band((i) => foam[i] * (pts[i][2] * 1.4 + 10) * lace(pts[i][0], 1)), fill: FOAM, opacity: 0.32 });
+      add(sea, 'path', { d: band((i) => foam[i] * (pts[i][2] * 0.75 + 4) * lace(pts[i][0], 0)), fill: FOAM, opacity: 0.92 });
+      pts.forEach(([x, y, height], i) => {
+        const f = foam[i], n1 = Math.abs(Math.sin(x * 0.37 + z * 13)), n2 = Math.abs(Math.sin(x * 0.71 + z * 29));
+        if (f < 0.1) return;
+        if (i % 6 === 0) add(sea, 'circle', { cx: x, cy: y + (height * 1.4 + 12) * f * (0.9 + 0.5 * n1), r: 0.8 + n2 * 1.3 * z, fill: FOAM, opacity: 0.7 * f });
+        const tipping = f * (1 - f) * 4; // strongest halfway through the break
+        if (tipping > 0.45 && n1 > 0.8 - level * 0.12) add(sea, 'circle', { cx: x + 4 * n2, cy: y - (4 + 12 * n2) * tipping * (0.8 + level * 0.3), r: 1 + n2 * (1 + level * 0.4), fill: FOAM, opacity: 0.85 });
+      });
+    }
+  });
+  // The sand, darker where it's wet.
+  let shore = `M${WIN.x0 - 10} ${WIN.bottom + 10}`;
+  for (let x = WIN.x0 - 10; x <= WIN.x1 + 10; x += 6) shore += `L${x} ${shoreAt(x).toFixed(1)}`;
+  add(sea, 'path', { d: `${shore}L${WIN.x1 + 10} ${WIN.bottom + 10}Z`, fill: 'url(#sand)' });
+  // A wave that reached the shore runs up the sand as a thin sheet of water and foam, and sinks in.
+  swashes.forEach((z) => {
+    const t = (z - 1) / (REACH - 1), fade = 1 - smooth(0.55, 1, t);
+    let edge = '', back = '';
+    for (let x = WIN.x0 - 10; x <= WIN.x1 + 10; x += 6) {
+      const run = (6 + 34 * Math.sin(Math.PI * Math.min(1, t * 1.15) / 2)) * (0.75 + 0.25 * Math.sin(x / 90 + 2));
+      edge += `${edge ? 'L' : 'M'}${x} ${(shoreAt(x) + run).toFixed(1)}`;
+      back = `L${x} ${shoreAt(x).toFixed(1)}` + back;
+    }
+    add(sea, 'path', { d: `${edge}${back}Z`, fill: mixHex(look.light, FOAM, 0.45), opacity: 0.4 * fade });
+    add(sea, 'path', { d: edge, fill: 'none', stroke: FOAM, 'stroke-width': 2.6, opacity: 0.85 * fade, 'stroke-linejoin': 'round' });
+    add(sea, 'path', { d: edge, fill: 'none', stroke: FOAM, 'stroke-width': 1.2, opacity: 0.5 * fade, transform: 'translate(0 -5)' });
+  });
+};
+const sand = add(defs, 'linearGradient', { id: 'sand', gradientUnits: 'userSpaceOnUse', x1: 0, y1: SHORE - 6, x2: 0, y2: WIN.bottom });
+[[0, '#A8835F'], [0.3, '#CDA77C'], [1, '#E2C49A']].forEach(([offset, color]) => add(sand, 'stop', { offset, 'stop-color': color }));
+
+// Two gulls circling over the water, wings beating in bursts and gliding between them.
+const gulls = add(scene, 'g', { fill: 'none', stroke: '#2E2838', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+const gull = (x, y, s, flap) => {
+  const tip = (-10 * flap - 1) * s, wrist = (-8 + 6 * flap) * s;
+  const wingPath = (dir) => `M${x} ${y - 1 * s}Q${x + dir * 6 * s} ${y + wrist - 2 * s} ${x + dir * 12 * s} ${y + wrist}Q${x + dir * 20 * s} ${y + wrist + (tip - wrist) * 0.4} ${x + dir * 27 * s} ${y + tip}`
+    + `Q${x + dir * 19 * s} ${y + wrist + (tip - wrist) * 0.4 + 4 * s} ${x + dir * 12 * s} ${y + wrist + 3.2 * s}Q${x + dir * 6 * s} ${y + wrist + 2.5 * s} ${x} ${y + 2.2 * s}Z`;
+  add(gulls, 'path', { d: wingPath(-1), fill: '#2E2838', stroke: 'none' });
+  add(gulls, 'path', { d: wingPath(1), fill: '#2E2838', stroke: 'none' });
+  add(gulls, 'ellipse', { cx: x, cy: y + 0.8 * s, rx: 5.5 * s, ry: 2.4 * s, fill: '#2E2838', stroke: 'none' });
+};
+const drawGulls = (phase) => {
+  gulls.replaceChildren();
+  [{ cx: 380, cy: 356, rx: 220, ry: 44, size: 1.5, flaps: 9, start: 0 }, { cx: 300, cy: 296, rx: 110, ry: 22, size: 0.75, flaps: 13, start: 0.45 }].forEach((g) => {
+    const a = 2 * Math.PI * (phase + g.start), depth = 0.85 + 0.15 * Math.sin(a);
+    const burst = Math.max(0, Math.sin(2 * Math.PI * (phase * 2 + g.start)));
+    gull(g.cx + g.rx * Math.cos(a), g.cy + g.ry * Math.sin(a), g.size * depth, burst * Math.sin(2 * Math.PI * g.flaps * phase) + (1 - burst) * 0.15);
+  });
+};
+const frame = add(art, 'path', { d: windowPath, fill: 'none', stroke: INK, 'stroke-width': 1.5, opacity: 0.85 });
+
+// ── The little island: the swell arriving, its coast coloured by how hard the waves hit ──────────
+const MAP = { x0: 72, y0: 712, x1: 520, y1: 1076 };
+const IS = { scale: 0.64 };
+IS.x = MAP.x0 + 92; IS.y = MAP.y0 + 18;
+const islandAt = `translate(${IS.x} ${IS.y}) scale(${IS.scale})`;
+const toScreen = ([x, y]) => [IS.x + x * IS.scale, IS.y + y * IS.scale];
+const centre = toScreen([215, 250]);
+const mapClip = add(defs, 'clipPath', { id: 'mapClip' });
+add(mapClip, 'rect', { x: MAP.x0, y: MAP.y0, width: MAP.x1 - MAP.x0, height: MAP.y1 - MAP.y0, rx: 28 });
+const from = DATA.dir * Math.PI / 180, toward = { x: Math.sin(from), y: -Math.cos(from) };
+const mapSea = add(defs, 'mask', { id: 'mapSea' });
+const along = add(defs, 'linearGradient', { id: 'along', gradientUnits: 'userSpaceOnUse', x1: centre[0] + toward.x * 340, y1: centre[1] + toward.y * 340, x2: centre[0] - toward.x * 340, y2: centre[1] - toward.y * 340 });
+[[0, 0.15], [0.3, 0.9], [0.55, 0.9], [1, 0.08]].forEach(([offset, o]) => add(along, 'stop', { offset, 'stop-color': 'white', 'stop-opacity': o }));
+add(mapSea, 'rect', { x: MAP.x0, y: MAP.y0, width: MAP.x1 - MAP.x0, height: MAP.y1 - MAP.y0, fill: 'url(#along)' });
+add(mapSea, 'path', { d: ISLAND, transform: islandAt, fill: 'black', stroke: 'black', 'stroke-width': 50 / IS.scale, 'stroke-linejoin': 'round' });
+const mapLines = add(add(art, 'g', { 'clip-path': 'url(#mapClip)' }), 'g', { mask: 'url(#mapSea)', fill: 'none', stroke: '#0A716D' });
+const across = { x: -toward.y, y: toward.x }, gap = 14 + DATA.period * 1.1;
+for (let n = -18; n <= 18; n++) {
+  let d = '';
+  for (let u = -460; u <= 460; u += 4) {
+    const o = n * gap + 2.6 * Math.sin(u / 7 + n * 1.7);
+    d += `${d ? 'L' : 'M'}${(centre[0] + across.x * u + toward.x * o).toFixed(1)} ${(centre[1] + across.y * u + toward.y * o).toFixed(1)}`;
+  }
+  add(mapLines, 'path', { d, 'stroke-width': 1.4, opacity: 0.5 });
+}
+// Coast zones: a ring of beads a little offshore; facing the swell takes today's strength colour, sheltered stays green.
+const subpaths = [];
+ISLAND.replace(/([MLZ])([^MLZ]*)/g, (_, cmd, nums) => {
+  const v = nums.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+  if (cmd === 'M') subpaths.push([]);
+  for (let i = 0; i + 1 < v.length; i += 2) subpaths[subpaths.length - 1].push([v[i], v[i + 1]]);
+  return '';
+});
+const zones = add(art, 'g');
+const BEAD_STEP = 15, BEAD_OFFSET = 13;
+let exposedColor = rampColor(0);
+const beads = [];
+for (const raw of subpaths) {
+  const pts = raw.map(toScreen);
+  if (pts.length < 3) continue;
+  const area = pts.reduce((sum, [x, y], i) => { const [x2, y2] = pts[(i + 1) % pts.length]; return sum + x * y2 - x2 * y; }, 0);
+  const samples = [];
+  let carry = 0;
+  pts.forEach(([x, y], i) => {
+    const [x2, y2] = pts[(i + 1) % pts.length], len = Math.hypot(x2 - x, y2 - y);
+    for (let at = carry; at < len; at += BEAD_STEP) samples.push([x + (x2 - x) * at / len, y + (y2 - y) * at / len]);
+    carry = ((carry - len) % BEAD_STEP + BEAD_STEP) % BEAD_STEP;
+  });
+  const n = samples.length, reach = Math.min(3, Math.floor(n / 3));
+  samples.forEach(([x, y], i) => {
+    const [ax, ay] = samples[(i - reach + n) % n], [bx, by] = samples[(i + reach) % n];
+    const len = Math.hypot(bx - ax, by - ay) || 1, sign = area > 0 ? 1 : -1;
+    const nx = sign * (by - ay) / len, ny = sign * -(bx - ax) / len;
+    const facing = Math.max(0, Math.cos(Math.atan2(nx, -ny) - from));
+    if (facing > 0.95) exposedColor = rampColor(strength);
+    beads.push({ x: x + nx * BEAD_OFFSET, y: y + ny * BEAD_OFFSET, facing });
+    add(zones, 'circle', { cx: x + nx * BEAD_OFFSET, cy: y + ny * BEAD_OFFSET, r: 5.6, fill: rampColor(strength * facing ** 0.8), stroke: FOAM, 'stroke-width': 1.3 });
+  });
+}
+add(art, 'path', { d: ISLAND, transform: islandAt, fill: '#E6CFA3' });
+const coast = subpaths.flat().map(toScreen);
+const distanceToCoast = (x, y) => Math.min(...coast.map(([cx, cy]) => Math.hypot(cx - x, cy - y)));
+// The arrow points along the swell at the coast it hits; where the map edge leaves no room, it slides sideways along the coast.
+const inIsland = (x, y) => {
+  let isInside = false;
+  for (const raw of subpaths) {
+    const p = raw.map(toScreen);
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const [xi, yi] = p[i], [xj, yj] = p[j];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) isInside = !isInside;
+    }
+  }
+  return isInside;
+};
+const inMap = ([x, y]) => x > MAP.x0 + 14 && x < MAP.x1 - 14 && y > MAP.y0 + 14 && y < MAP.y1 - 14;
+const GAP = 30;
+// Of the places that fit, the one closest to where the swell hits hardest (the beads there face it most).
+const facingNear = ([x, y]) => beads.reduce((best, b) => (Math.hypot(b.x - x, b.y - y) < best.d ? { d: Math.hypot(b.x - x, b.y - y), f: b.facing } : best), { d: Infinity, f: 0 }).f;
+let head = null, tail = null, bestScore = -Infinity;
+for (let offset = -160; offset <= 160; offset += 16) {
+  const base = [centre[0] + across.x * offset, centre[1] + across.y * offset];
+  let hitsIsland = false, candidate = null;
+  for (let r = -260; r <= 520; r += 3) {
+    const point = [base[0] + toward.x * r, base[1] + toward.y * r];
+    if (inIsland(...point)) { hitsIsland = true; candidate = null; } else if (hitsIsland && !candidate && distanceToCoast(...point) >= GAP) candidate = point;
+  }
+  if (!candidate || !inMap(candidate)) continue;
+  for (const length of [90, 66]) {
+    const end = [candidate[0] + toward.x * length, candidate[1] + toward.y * length];
+    const score = facingNear(candidate) - Math.abs(offset) / 500 - (length < 90 ? 0.15 : 0);
+    if (inMap(end) && score > bestScore) { bestScore = score; head = candidate; tail = end; }
+  }
+}
+if (!head) { head = [centre[0] + toward.x * 170, centre[1] + toward.y * 170]; tail = [head[0] + toward.x * 66, head[1] + toward.y * 66]; }
+const arrowAngle = Math.atan2(head[1] - tail[1], head[0] - tail[0]);
+const wing = (a) => `${head[0] + 19 * Math.cos(arrowAngle + a)} ${head[1] + 19 * Math.sin(arrowAngle + a)}`;
+add(add(art, 'g', { 'clip-path': 'url(#mapClip)', fill: 'none', stroke: INK, 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }), 'path',
+  { d: `M${tail[0]} ${tail[1]}L${head[0]} ${head[1]}M${wing(Math.PI * 0.8)}L${head[0]} ${head[1]}L${wing(-Math.PI * 0.8)}` });
+document.getElementById('caption').innerHTML = `<i style="background:${rampColor(0)}"></i>${WORDS.sheltered}<i style="background:${exposedColor}"></i>${WORDS.exposed}`;
+
+// Paper grain over everything.
+const grain = add(defs, 'filter', { id: 'grain' });
+add(grain, 'feTurbulence', { type: 'fractalNoise', baseFrequency: 0.85, numOctaves: 2, seed: 4 });
+add(grain, 'feColorMatrix', { values: '0 0 0 0 0.35  0 0 0 0 0.28  0 0 0 0 0.2  0 0 0 0.12 0' });
+const grainRect = add(art, 'rect', { width: 1080, height: 1440, filter: 'url(#grain)', 'pointer-events': 'none' });
+const hide = (el) => { el.style.display = 'none'; };
+if (MODE === 'scene') { hide(plateGroup); hide(frame); document.querySelectorAll('.top, h1').forEach(hide); }
+if (MODE === 'layer' || MODE === 'overlay') document.body.style.background = 'transparent';
+if (MODE === 'layer') {
+  // Paper everywhere but the window, so a video can show through it.
+  const paperShape = `M0 0H1080V1440H0Z ${windowPath}`;
+  art.insertBefore(Object.assign(document.createElementNS(NS, 'path'), {}), art.firstChild);
+  const paper = art.firstChild;
+  [['d', paperShape], ['fill', '#F4EDE1'], ['fill-rule', 'evenodd']].forEach(([k, v]) => paper.setAttribute(k, v));
+  const paperMask = add(defs, 'mask', { id: 'paperOnly' });
+  add(paperMask, 'path', { d: paperShape, fill: 'white', 'fill-rule': 'evenodd' });
+  grainRect.setAttribute('mask', 'url(#paperOnly)');
+  [...scene.children].forEach(hide);
+}
+if (MODE === 'overlay') {
+  // Only tonight's moon and its words, to lay over the video.
+  [...art.children].forEach((el) => { if (el !== scene && el !== defs) hide(el); });
+  [...scene.children].forEach((el) => { if (el !== moonGroup) hide(el); });
+  document.querySelectorAll('.top, h1, .panel, .caption, .tide').forEach(hide);
+}
+
+const drawAll = (phase) => { drawStars(phase); drawSea(phase); drawGulls(phase); };
+drawAll(0.3);
+window.setPhase = drawAll;
+</script>
+</body></html>
