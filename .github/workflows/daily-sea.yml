@@ -1,10 +1,10 @@
 name: Daily sea post
 
 # Just after midnight in the Canaries (UTC in winter, UTC+1 in summer): today's sea post goes online, yesterday's is deleted.
+# GitHub starts scheduled runs hours late or drops them, so it tries every hour until noon; once the post is online, a run stops at once.
 on:
   schedule:
-    - cron: '5 23 * * *'
-    - cron: '5 0 * * *'
+    - cron: '37 23,0-10 * * *'
   workflow_dispatch:
 
 permissions:
@@ -18,9 +18,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Only once the day has started there
+      - name: Only once the day has started there, and only while today's post isn't online
         id: when
-        run: echo "go=$([ "${{ github.event_name }}" = workflow_dispatch ] || [ "$(TZ=Atlantic/Canary date +%H)" -lt 6 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+        run: |
+          go=$([ "${{ github.event_name }}" = workflow_dispatch ] || [ "$(TZ=Atlantic/Canary date +%H)" -lt 12 ] && echo true || echo false)
+          # The site can't answer: go on, the make step checks again and fails out loud.
+          if [ "$go" = true ] && curl -sf --max-time 30 -H "authorization: Bearer $DAILY_SEA_SECRET" "${DAILY_SEA_SITE%/}/api/daily-sea" | grep -q '"done":true'; then go=false; fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+        env:
+          DAILY_SEA_SECRET: ${{ secrets.DAILY_SEA_SECRET }}
+          DAILY_SEA_SITE: ${{ vars.DAILY_SEA_SITE }}
       - if: steps.when.outputs.go == 'true'
         uses: actions/checkout@v4
       - if: steps.when.outputs.go == 'true'
