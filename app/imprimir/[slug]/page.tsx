@@ -18,14 +18,15 @@ import { isRateLimited } from '@/lib/rate-limit';
 import { clientIp } from '@/lib/sign-in-limit';
 import { cn, formatPriceTag } from '@/lib/utils';
 import { namedPhoto, parseCopies, printableMedia, printDescription, printParagraphs, printPhotos } from '@/lib/print';
-import { PrintToolbar } from './print-controls';
+import { PrintFrame, PrintToolbar } from './print-controls';
 import PrintSheets from './print-sheet';
 import styles from './print-sheet.module.css';
 
 interface PrintPageProps {
   params: Promise<{ slug: string }>;
-  /** `copias` 1, 2 or 4 per sheet, `foto` which photo; `imprimir=1` (from the print choice) opens the print right away, see print-sheet.tsx. */
-  searchParams: Promise<{ copias?: string; foto?: string }>;
+  /** `copias` 1, 2 or 4 per sheet, `foto` which photo; `imprimir=1` (from the print choice) opens the print right away, see print-sheet.tsx;
+   *  `marco=1`: hidden in the print pop-up, which takes its PDF and PNG and prints it (print-actions.tsx). */
+  searchParams: Promise<{ copias?: string; foto?: string; marco?: string }>;
 }
 
 export async function generateMetadata({ params }: PrintPageProps): Promise<Metadata> {
@@ -47,7 +48,7 @@ async function sellerPhone(productId: string) {
 
 /** A listing lying across an A4 page, or 2 or 4 copies of it, with one of its photos, to print or save as a PDF. */
 export default async function PrintListingPage({ params, searchParams }: PrintPageProps) {
-  const [{ slug }, { copias, foto }] = await Promise.all([params, searchParams]);
+  const [{ slug }, { copias, foto, marco }] = await Promise.all([params, searchParams]);
   const [product, { t, locale }] = await Promise.all([getProductBySlug(slug), getT()]);
   if (!product) notFound();
 
@@ -74,7 +75,7 @@ export default async function PrintListingPage({ params, searchParams }: PrintPa
     // Each copy lies across: one or four of them fill an A4 lying down, two an upright one.
     <main className={cn(styles.page, copies !== 2 && styles.landscape)} style={{ '--print-accent': EMAIL_COLORS.primary } as React.CSSProperties}>
       {copies !== 2 && <style>{'@page { size: A4 landscape; }'}</style>}
-      <PrintToolbar backHref={withLang(`/product/${slug}`, ownLocale)} isFullLoad={ownLocale !== locale} />
+      {marco === '1' ? <PrintFrame /> : <PrintToolbar backHref={withLang(`/product/${slug}`, ownLocale)} isFullLoad={ownLocale !== locale} />}
       <PrintSheets
         copies={copies}
         listing={{

@@ -59,4 +59,17 @@ describe('security headers', () => {
     expect(directive(policy, 'img-src')).toContain('https://cdn.example.com https://*.images.example.com');
     expect(policy).not.toContain('insecure.example.com');
   });
+
+  it('lets only this site frame the print page, the print pop-up\'s hidden frame', async () => {
+    const rules = await nextConfig.headers!();
+    const printRule = rules.find((rule) => rule.source === '/imprimir/:path*');
+    const printPolicy = middleware(new NextRequest('http://localhost:3000/imprimir/lampara?copias=2&marco=1')).headers.get('Content-Security-Policy') ?? '';
+    const pagePolicy = middleware(new NextRequest('http://localhost:3000/product/lampara')).headers.get('Content-Security-Policy') ?? '';
+
+    expect(rules.indexOf(printRule!)).toBeGreaterThan(rules.findIndex((rule) => rule.source === '/:path*'));
+    expect(printRule!.headers).toEqual([{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }]);
+    expect(directive(printPolicy, 'frame-ancestors')).toBe("frame-ancestors 'self'");
+    expect(directive(pagePolicy, 'frame-ancestors')).toBe("frame-ancestors 'none'");
+    expect(directive(pagePolicy, 'frame-src')).toContain("'self'");
+  });
 });

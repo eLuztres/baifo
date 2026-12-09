@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { SECURITY_HEADERS } from "./lib/security-headers";
+import { FRAMABLE_PATH, SECURITY_HEADERS } from "./lib/security-headers";
 
 // The routes that process listings run ffmpeg (video clean-up); its binary isn't traced on its own.
 const FFMPEG_BINARY = ['./node_modules/ffmpeg-static/ffmpeg'];
@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: [...SECURITY_HEADERS, ...NOINDEX_HEADERS] },
+      // Later rules win: the print page may be framed, by this site only (FRAMABLE_PATH).
+      { source: `${FRAMABLE_PATH}:path*`, headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }] },
       // Vercel's cache ignores Range: it kept a 2-byte piece and served it for every part of a video (#556).
       // /file, not /media: phones that cached that piece under /media would keep failing.
       { source: '/file/:key', headers: [{ key: 'x-vercel-enable-rewrite-caching', value: '0' }] },

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Phone } from 'lucide-react';
 import type { PrintCopies } from '@/lib/print';
 import { cn } from '@/lib/utils';
-import { isApplePhone } from './phone-pdf';
+import { isApplePhone } from '@/lib/hand-over-file';
 import styles from './print-sheet.module.css';
 
 export interface PrintPhoto {
@@ -151,6 +151,20 @@ function fitCaption(caption: HTMLElement) {
   if (!CAPTION_PT.some(fits)) caption.classList.add(styles.faded);
 }
 
+/** Once the pictures are in (or after 4 seconds) and the fonts too: ready to print. */
+export function sheetsReady(root: ParentNode | null) {
+  const images = Array.from(root?.querySelectorAll('img') ?? []);
+  const loaded = images.map((image) =>
+    image.complete
+      ? Promise.resolve()
+      : new Promise((done) => {
+          image.addEventListener('load', done, { once: true });
+          image.addEventListener('error', done, { once: true });
+        })
+  );
+  return Promise.race([Promise.all(loaded), new Promise((done) => setTimeout(done, 4000))]).then(() => document.fonts.ready);
+}
+
 // The print choice links with ?imprimir=1.
 const PRINT_NOW = 'imprimir';
 
@@ -161,26 +175,15 @@ function useAutoPrint(paper: React.RefObject<HTMLDivElement | null>) {
     if (new URL(window.location.href).searchParams.get(PRINT_NOW) !== '1') return;
     // An iPhone's print can't save a PDF: there the page waits for "Descargar PDF" and its share menu, Print included.
     if (isApplePhone()) return;
-    const images = Array.from(paper.current?.querySelectorAll('img') ?? []);
-    const loaded = images.map((image) =>
-      image.complete
-        ? Promise.resolve()
-        : new Promise((done) => {
-            image.addEventListener('load', done, { once: true });
-            image.addEventListener('error', done, { once: true });
-          })
-    );
     let isGone = false;
-    Promise.race([Promise.all(loaded), new Promise((done) => setTimeout(done, 4000))])
-      .then(() => document.fonts.ready)
-      .then(() => {
-        if (isGone) return;
-        // Cleaned only now, when it prints (React runs effects twice in development): back, forward and reload don't print again.
-        const url = new URL(window.location.href);
-        url.searchParams.delete(PRINT_NOW);
-        window.history.replaceState(window.history.state, '', url);
-        window.print();
-      });
+    sheetsReady(paper.current).then(() => {
+      if (isGone) return;
+      // Cleaned only now, when it prints (React runs effects twice in development): back, forward and reload don't print again.
+      const url = new URL(window.location.href);
+      url.searchParams.delete(PRINT_NOW);
+      window.history.replaceState(window.history.state, '', url);
+      window.print();
+    });
     return () => {
       isGone = true;
     };

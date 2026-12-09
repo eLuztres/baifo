@@ -5,7 +5,10 @@ import Link from 'next/link';
 import { ArrowLeft, Download, Loader2 } from 'lucide-react';
 import { useI18n } from '@/components/i18n-provider';
 import { Button } from '@/components/ui/button';
-import { handOverPdf, isApplePhone, sheetsPdf } from './phone-pdf';
+import { handOverFile, isApplePhone } from '@/lib/hand-over-file';
+import { PRINT_FRAME, type PrintFrameMessage } from '@/lib/print';
+import { sheetFiles, sheetsPdf } from './phone-pdf';
+import { sheetsReady } from './print-sheet';
 import styles from './print-sheet.module.css';
 
 interface PrintToolbarProps {
@@ -67,8 +70,36 @@ function usePdfDownload() {
     };
   }, []);
 
-  const download = () => (pdf.current ? handOverPdf(pdf.current) : window.print());
+  const download = () => (pdf.current ? handOverFile(pdf.current) : window.print());
   return { download, isPreparing };
+}
+
+/** In the print pop-up's hidden frame (?marco=1), instead of the toolbar: says when the sheet can print, then makes its PDF and PNG. */
+export function PrintFrame() {
+  useEffect(() => {
+    const tell = (message: PrintFrameMessage) => window.parent.postMessage(message, window.location.origin);
+    const sheet = document.querySelector<HTMLElement>(`.${styles.sheet}`);
+    let isGone = false;
+    sheetsReady(sheet)
+      .then(() => {
+        if (isGone) return;
+        if (!sheet) throw new Error('No sheet to print');
+        tell({ kind: PRINT_FRAME, state: 'ready' });
+        return sheetFiles([sheet], true);
+      })
+      .then((files) => {
+        if (isGone || !files) return;
+        if (!files.png) throw new Error('No picture of the sheet');
+        tell({ kind: PRINT_FRAME, state: 'files', pdf: files.pdf, png: files.png });
+      })
+      .catch(() => {
+        if (!isGone) tell({ kind: PRINT_FRAME, state: 'failed' });
+      });
+    return () => {
+      isGone = true;
+    };
+  }, []);
+  return null;
 }
 
 // The page's 16px gutters.

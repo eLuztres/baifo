@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getSessionCookie } from 'better-auth/cookies';
 import { URL_LOCALE_HEADER, urlLocaleOf } from '@/lib/i18n-core';
-import { buildContentSecurityPolicy } from '@/lib/security-headers';
+import { buildContentSecurityPolicy, FRAMABLE_PATH } from '@/lib/security-headers';
 import { MIX_COOKIE, MIX_COOKIE_DAYS, needsNewMix, newMixSeed, renewMix, withCookie } from '@/lib/fresh-mix';
 import { QUIET_REFRESH_COOKIE } from '@/lib/quiet-refresh';
 
@@ -59,7 +59,7 @@ export function middleware(request: NextRequest) {
 
   // Next.js reads the nonce from the request's CSP header and puts it on its own scripts; the layout reads x-nonce.
   const nonce = btoa(crypto.randomUUID());
-  const contentSecurityPolicy = buildContentSecurityPolicy({ nonce, isDev: process.env.NODE_ENV === 'development' });
+  const contentSecurityPolicy = buildContentSecurityPolicy({ nonce, isDev: process.env.NODE_ENV === 'development', isFramable: pathname.startsWith(FRAMABLE_PATH) });
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('Content-Security-Policy', contentSecurityPolicy);
   // The page reads the new seed on this very request, so the first view and the way back show the same order.

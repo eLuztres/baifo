@@ -54,3 +54,10 @@ export function printDescription(text: string, copies: PrintCopies): { text: str
 /** Paragraphs of a description: a blank line on paper is only a small gap. */
 export const printParagraphs = (text: string) => text.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean);
 
+
+// The print pop-up loads the print page hidden with ?marco=1: it says when its sheet can print, then hands over the files.
+export const PRINT_FRAME = 'print-frame';
+export type PrintFrameMessage =
+  | { kind: typeof PRINT_FRAME; state: 'ready' }
+  | { kind: typeof PRINT_FRAME; state: 'files'; pdf: File; png: File }
+  | { kind: typeof PRINT_FRAME; state: 'failed' };

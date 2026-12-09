@@ -18,6 +18,9 @@ export const SECURITY_HEADERS = [
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
 ];
 
+// The print pop-up makes its files from the print page in a hidden frame of this same site (print-actions.tsx).
+export const FRAMABLE_PATH = '/imprimir/';
+
 /** CSP_EXTRA_ORIGINS: space- or comma-separated origins a shop adds (e.g. another image or font host). */
 function extraOrigins() {
   return (process.env.CSP_EXTRA_ORIGINS ?? '').split(/[\s,]+/).filter((origin) => /^https:\/\/[\w.*-]+(:\d+)?$/.test(origin));
@@ -37,10 +40,12 @@ function displayFontOrigin() {
 interface ContentSecurityPolicyOptions {
   nonce: string;
   isDev: boolean;
+  /** Only this site may show the page in a frame (FRAMABLE_PATH); every other page no one. */
+  isFramable?: boolean;
 }
 
 /** The page's Content-Security-Policy: scripts only with this request's nonce (and what they load, via strict-dynamic). */
-export function buildContentSecurityPolicy({ nonce, isDev }: ContentSecurityPolicyOptions) {
+export function buildContentSecurityPolicy({ nonce, isDev, isFramable = false }: ContentSecurityPolicyOptions) {
   const extra = extraOrigins();
   const directives: Record<string, string[]> = {
     'default-src': ["'self'"],
@@ -58,12 +63,12 @@ export function buildContentSecurityPolicy({ nonce, isDev }: ContentSecurityPoli
       ...extra,
       ...(isDev ? ['ws:'] : []),
     ],
-    'frame-src': [...extra],
+    'frame-src': ["'self'", ...extra],
     'worker-src': ["'self'", 'blob:'],
     'object-src': ["'none'"],
     'base-uri': ["'self'"],
     'form-action': ["'self'", ...SIGN_IN],
-    'frame-ancestors': ["'none'"],
+    'frame-ancestors': [isFramable ? "'self'" : "'none'"],
   };
 
   const policy = Object.entries(directives).map(([name, sources]) => `${name} ${sources.join(' ')}`);
