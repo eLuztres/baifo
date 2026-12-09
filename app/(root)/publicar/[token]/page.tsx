@@ -50,6 +50,9 @@ export async function generateMetadata({ params }: PublishPageProps): Promise<Me
   };
 }
 
+/** "+34600000000" as people read it; a number set up with its own spacing stays as it is. */
+const readablePhone = (phone: string) => phone.replace(/^\+34(\d{3})(\d{3})(\d{3})$/, '+34 $1 $2 $3');
+
 const CHIP_CLASS = 'inline-flex w-fit min-w-0 max-w-full items-center gap-1 rounded-full border border-border bg-muted px-3 py-1 text-sm';
 
 /** The person's private page: their listing as it will look, their OK to show their number, the plan and how to pay. */
@@ -98,6 +101,9 @@ export default async function PublishPage({ params, searchParams }: PublishPageP
     validUntil,
     helpUrl: BRAND.contact.whatsappUrl,
   };
+  // One tap to ask for the number to be removed: the chat opens with the request and the listing already typed.
+  const removeNumberUrl = BRAND.contact.sellWhatsappUrl(fill(texts.removeNumberMessage, { title }));
+  const removeNumberContact = BRAND.contact.phone ? { phone: readablePhone(BRAND.contact.phone), url: removeNumberUrl } : undefined;
   return (
     <section className='mx-auto grid max-w-5xl grid-cols-1 gap-6 py-6 lg:grid-cols-2 lg:gap-12'>
       <div className='relative aspect-square'>
@@ -196,6 +202,7 @@ export default async function PublishPage({ params, searchParams }: PublishPageP
               payment={payment}
               shopTeaser={<ShopTeaser texts={texts} />}
               hasPayment={false}
+              removeNumberContact={removeNumberContact}
             />
           </>
         )}

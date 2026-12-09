@@ -45,11 +45,13 @@ interface PublishFormProps {
   isRenewal?: boolean;
   /** false: the fee was paid before the listing was made, so the OK is the last step and no money shows. */
   hasPayment?: boolean;
+  /** The shop's number in the consent notice, opening its WhatsApp with the removal request typed (plain text without WhatsApp). */
+  removeNumberContact?: { phone: string; url?: string };
 }
 
 const OPTION_CLASS = 'flex cursor-pointer items-start gap-3 rounded-2xl border border-border bg-card p-4 has-[:checked]:border-primary';
 
-export default function PublishForm({ token, texts, prices, days, initial, payment, shopTeaser, isRenewal = false, hasPayment = true }: PublishFormProps) {
+export default function PublishForm({ token, texts, prices, days, initial, payment, shopTeaser, isRenewal = false, hasPayment = true, removeNumberContact }: PublishFormProps) {
   const router = useRouter();
   // Premium is shown but not offered yet, so the plan is always the normal one.
   const plan: ListingPlan = 'normal';
@@ -93,6 +95,7 @@ export default function PublishForm({ token, texts, prices, days, initial, payme
       else setError(texts.error);
     });
 
+  const [noticeStart, noticeEnd = ''] = texts.consentNotice.split('{phone}');
   const price = formatCurrency(prices[plan]);
   // As typed into Bizum: "5" or "7,50".
   const amount = String(Number(prices[plan])).replace('.', ',');
@@ -242,7 +245,15 @@ export default function PublishForm({ token, texts, prices, days, initial, payme
       <div className='space-y-3 rounded-2xl bg-muted p-4'>
         <p className='font-medium'>{texts.consentTitle}</p>
         <p className='text-sm leading-6 text-muted-foreground'>
-          {texts.consentNotice}{' '}
+          {noticeStart}
+          {removeNumberContact?.url ? (
+            <a href={removeNumberContact.url} target='_blank' rel='noopener noreferrer' className='whitespace-nowrap font-medium text-primary underline underline-offset-2'>
+              {removeNumberContact.phone}
+            </a>
+          ) : (
+            <span className='whitespace-nowrap'>{removeNumberContact?.phone}</span>
+          )}
+          {noticeEnd}{' '}
           <Link href='/privacy' target='_blank' className='underline underline-offset-2 hover:text-foreground'>
             {texts.privacyLink}
           </Link>
