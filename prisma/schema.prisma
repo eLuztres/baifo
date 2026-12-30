@@ -396,6 +396,8 @@ model Submission {
   remindedAt        DateTime?        @db.Timestamp(6)
   // Made on /admin/listings/new: no WhatsApp review, the admin sees the result right away.
   createdByAdmin    Boolean          @default(false)
+  // The app that made it through the API (#807), e.g. "claude"; the API only ever touches these. Empty: website or WhatsApp.
+  source            String?
   // "Publicar" with Estado Online: it goes online by itself once written; Oculto keeps it ready, not shown.
   autoPublish       Boolean          @default(false)
   // "Online desde": with autoPublish it waits until then; the nightly run puts it online.

@@ -12,7 +12,10 @@ export interface ListingActor {
 export const LISTING_EVENT_ACTIONS = ['created', 'edited', 'status', 'paid', 'scout', 'deleted'] as const;
 export type ListingEventAction = (typeof LISTING_EVENT_ACTIONS)[number];
 
-const actorStore = new AsyncLocalStorage<ListingActor>();
+// One store per process, like the dev Prisma client on globalThis: a route bundled with its own copy of this file
+// would otherwise set an actor the shared client never sees.
+const globalForActor = globalThis as unknown as { listingActorStore?: AsyncLocalStorage<ListingActor> };
+const actorStore = (globalForActor.listingActorStore ??= new AsyncLocalStorage<ListingActor>());
 
 /** Runs `work` with every listing change in it written down as done by `actor` (WhatsApp webhook, cron).
  * `work` must await its queries: a Prisma query only starts when awaited, which must happen inside. */

@@ -48,6 +48,9 @@ const envNumber = (key: string, fallback: number) => {
   return process.env[key] && !Number.isNaN(value) ? value : fallback;
 };
 
+// Posts all API apps together may make in a day, so a leaked key can't flood the shop.
+export const API_POSTS_PER_DAY = envNumber('API_POSTS_PER_DAY', 30);
+
 // Showcase mode: a presentation, not a shop. Prices never leave the database, stock is ignored
 // and visitors can only say they're interested in a ring; set per shop in .env.
 export const SHOWCASE_MODE = process.env.SHOWCASE_MODE === 'true';
